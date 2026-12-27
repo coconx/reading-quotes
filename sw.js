@@ -11,7 +11,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   if (u.origin === location.origin) {
     // 새 판이 있으면 새 판을, 끊겼으면 저장해 둔 것을 쓴다
-    e.respondWith(fetch(e.request).then(r => {
+    // 브라우저가 10분쯤 옛 판을 들고 있으므로 늘 서버에 새것인지 묻는다
+    e.respondWith(fetch(e.request.url, {cache: 'no-cache'}).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(NAME).then(c => c.put(e.request, copy)); }
       return r;
     }).catch(() => caches.match(e.request, {ignoreSearch: true})));

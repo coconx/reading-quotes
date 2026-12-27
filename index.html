@@ -162,6 +162,7 @@ body.drop::after{content:"여기에 놓으세요";position:fixed;inset:12px;z-in
   <p class="dim" id="syncLine" role="status" hidden></p>
   <div class="row" id="qrRow" hidden><button class="grow" id="qrBtn">아이폰 연결 QR 띄우기</button></div>
   <button class="link" id="moveBtn">다른 기기와 맞추기</button>
+  <p class="dim" id="verLine"></p>
 </section>
 
 <section id="move" hidden>
@@ -366,7 +367,7 @@ function cover(b) {
 async function loadCovers() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); if (!$('home').hidden) home(); }
 function dropCover(b, k = 'cover') { bury(k + '-' + b.id, Date.now() - 1); put(); const m = bag(k); if (m[b.id]) URL.revokeObjectURL(m[b.id]); delete m[b.id]; return dbDel(k + '-' + b.id); }
 function home() {
-  closeCam(); closeScan(); book = ses = pend = cur = coverFor = picked = null; shots = []; show('home'); const L = db.books.filter(b => !tab || (tab === 'done') === !!b.done).sort((x, y) => when(y) > when(x) ? 1 : when(y) < when(x) ? -1 : 0), H = $('shelf'); H.textContent = '';
+  setTimeout(renew, 0); closeCam(); closeScan(); book = ses = pend = cur = coverFor = picked = null; shots = []; show('home'); const L = db.books.filter(b => !tab || (tab === 'done') === !!b.done).sort((x, y) => when(y) > when(x) ? 1 : when(y) < when(x) ? -1 : 0), H = $('shelf'); H.textContent = '';
   $('shelfInfo').textContent = db.books.length ? '책 ' + db.books.length + '권, 다 읽은 책 ' + db.books.filter(b => b.done).length + '권' : '아직 꽂힌 책이 없습니다. "책 추가"로 첫 책을 꽂아 보세요.';
   $('tabs').hidden = !db.books.length; for (const t of document.querySelectorAll('[data-t]')) t.setAttribute('aria-pressed', t.dataset.t === tab);
   const sp = db.view === 'spine'; H.className = sp ? 'spines' : ''; $('modes').hidden = !db.books.length; for (const t of document.querySelectorAll('[data-v]')) t.setAttribute('aria-pressed', t.dataset.v === (db.view || ''));
@@ -1070,6 +1071,11 @@ async function accept(D) {
 }
 function fromHash() { const h = location.hash; if (!h.startsWith('#k=')) return; history.replaceState(null, '', location.pathname); moving(); const D = readLink(h); if (D) accept(D); else $('syMsg').textContent = 'QR의 주소가 잘렸습니다. 다시 찍어 주세요.'; }
 addEventListener('hashchange', fromHash);
+/* 새 판이 올라와 있으면 책꽂이에 있을 때 스스로 바꾼다. 같은 판으로 두 번 새로 열지는 않는다 */
+const VER = '20261227-2210'; let newer = '', looked = 0;
+function renew() { if (!newer || $('home').hidden || scanStream) return; try { if (sessionStorage.getItem('reading-ver') === newer) return; sessionStorage.setItem('reading-ver', newer); } catch (e) { return; } location.reload(); }
+async function look() { if (Date.now() - looked < 60000) return; looked = Date.now(); try { const r = await fetch('index.html', {cache: 'no-cache'}), m = r.ok && /const VER = '([0-9-]+)'/.exec(await r.text()); if (m && m[1] > VER) { newer = m[1]; renew(); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
 async function drawQr(box) { const W = await qrMaker(), o = await W.writeBarcode(keyLink(), {format: 'QRCode', scale: 6}); if (!o.image) throw new Error(o.error || 'QR을 만들지 못함'); const i = el('img'), u = URL.createObjectURL(o.image); i.alt = '다른 기기 연결용 QR'; i.style.cssText = 'width:100%;display:block;image-rendering:pixelated'; i.onload = () => URL.revokeObjectURL(u); i.src = u; box.textContent = ''; box.append(i); }
 $('syScan').onclick = async () => {
   const say = x => { $('syMsg').textContent = x; }, v = $('scanVideo'); let st; try { st = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}}); } catch (e) { console.warn(e); return say('카메라를 열지 못했습니다. 카메라를 허용해 주세요.'); }
@@ -1104,7 +1110,7 @@ document.addEventListener('paste', e => { const F = [...(e.clipboardData ? e.cli
 document.addEventListener('keydown', e => { if ($('page').hidden || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d && shots[si + d]) { e.preventDefault(); view(si + d); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 home(); loadCovers(); if (cfg) { status('맞추는 중입니다.'); sync(); }
-fromHash(); if (location.hash === '#qr') { history.replaceState(null, '', location.pathname); if (cfg) showQr(); else moving(); }
+$('verLine').textContent = '한구절 ' + VER + '판'; look(); fromHash(); if (location.hash === '#qr') { history.replaceState(null, '', location.pathname); if (cfg) showQr(); else moving(); }
 </script>
 </body>
 </html>
