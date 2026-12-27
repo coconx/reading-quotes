@@ -156,6 +156,7 @@ body.drop::after{content:"여기에 놓으세요";position:fixed;inset:12px;z-in
   <div class="tabs" id="modes" role="group" aria-label="책꽂이 모양"><button data-v="">표지로 보기</button><button data-v="spine">책등으로 보기</button></div>
   <div id="shelf"></div>
   <p class="dim" id="syncLine" role="status" hidden></p>
+  <div class="row" id="qrRow" hidden><button class="grow" id="qrBtn">아이폰 연결 QR 띄우기</button></div>
   <button class="link" id="moveBtn">다른 기기와 맞추기</button>
 </section>
 
@@ -943,7 +944,11 @@ const SK = 'reading-sync', SS = 'reading-sync-state', load = (k, d) => { try { r
 let cfg = load(SK, null), known = load(SS, {}), dirty = true, syncing = false, later = 0, note = '', stopAt = 0;
 function both() { return cfg ? ' 연결된 다른 기기에서도 지워집니다.' : ''; }
 function touch() { dirty = true; if (cfg) { clearTimeout(later); later = setTimeout(sync, 4000); } }
-function status(t) { note = t; $('syState').textContent = t; $('syncLine').textContent = t; $('syncLine').hidden = !cfg; }
+function status(t) { note = t; $('syState').textContent = t; $('syncLine').textContent = t; $('syncLine').hidden = !cfg; qrRow(); }
+/* 컴퓨터 책꽂이에서 QR을 바로 띄운다. 주소 끝에 #qr을 붙여도 뜬다 */
+function qrRow() { $('qrRow').hidden = !cfg || innerWidth < 1000; }
+function showQr() { moving(); $('syShow').click(); }
+$('qrBtn').onclick = showQr; addEventListener('resize', qrRow);
 async function hub(path, body, method, raw, t = cfg.t) {
   const r = await fetch('https://api.github.com' + path, {method: method || (body ? 'POST' : 'GET'), cache: 'no-store', headers: {Authorization: 'Bearer ' + t, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
   if (!r.ok) { const e = new Error('GitHub 답 ' + r.status); e.code = r.status; e.wait = +r.headers.get('retry-after') || 0; throw e; } return raw ? r.blob() : r.json();
@@ -1009,7 +1014,7 @@ async function refresh() {
   scrollTo(0, y);
 }
 async function loadPics() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); }
-function syShow() { $('syOff').hidden = !!cfg; $('syCon').hidden = !cfg; $('syQr').hidden = true; $('syPic').textContent = ''; $('syMsg').textContent = ''; $('syPick').hidden = true; $('syncLine').hidden = !cfg; }
+function syShow() { $('syOff').hidden = !!cfg; $('syCon').hidden = !cfg; $('syQr').hidden = true; $('syPic').textContent = ''; $('syMsg').textContent = ''; $('syPick').hidden = true; $('syncLine').hidden = !cfg; qrRow(); }
 async function link(t, r) {
   const say = x => { $('syMsg').textContent = x; }; say('연결하는 중입니다.'); /* 확인이 끝나기 전에는 cfg에 넣지 않아 아무것도 올라가지 않는다 */
   const c = {t, r: r || '', b: 'main'}, ask = (p, b, m) => hub(p, b, m, false, t); let step = 0, repo = r || '';
@@ -1078,6 +1083,7 @@ document.addEventListener('paste', e => { const F = [...(e.clipboardData ? e.cli
 document.addEventListener('keydown', e => { if ($('page').hidden || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d && shots[si + d]) { e.preventDefault(); view(si + d); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 home(); loadCovers(); if (cfg) { status('맞추는 중입니다.'); sync(); }
+if (location.hash === '#qr') { history.replaceState(null, '', location.pathname); if (cfg) showQr(); else moving(); }
 </script>
 </body>
 </html>
