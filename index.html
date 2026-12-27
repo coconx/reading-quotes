@@ -511,12 +511,16 @@ for (const i of ['scanFile', 'scanLib']) $(i).onchange = async e => {
 async function find() {
   const q = $('title').value.trim(), H = $('hits'), me = ++findNo; H.textContent = ''; if (!q) { $('title').focus(); return toast('책 제목을 적어 주세요.'); }
   if (/^https?:/i.test(q)) return H.append(el('p', '', '웹 주소로는 찾을 수 없습니다. 책 제목이나 ISBN을 적어 주세요.'));
-  const key = getKey(); $('keyBox').hidden = !!key; if (!key) return $('kkey').focus();
+  const key = getKey(); $('keyBox').hidden = !!key; if (!key) { if (scanned) scanSay('ISBN ' + scanned + '을 읽었습니다. 이 기기에 카카오 키가 없어 아직 찾지 못했습니다. 아래에 키를 한 번 넣으면 바로 찾습니다.'); $('keyBox').scrollIntoView({block: 'center'}); return $('kkey').focus(); }
   const n = q.replace(/[-\s]/g, ''), isbn = isIsbn(q); H.append(el('p', 'dim', '찾는 중입니다.'));
   try {
-    const r = await fetch('https://dapi.kakao.com/v3/search/book?size=10&target=' + (isbn ? 'isbn' : 'title') + '&query=' + encodeURIComponent(isbn ? n : q), {headers: {Authorization: 'KakaoAK ' + key}}); if (me !== findNo) return; H.textContent = '';
+    const ask = () => fetch('https://dapi.kakao.com/v3/search/book?size=10&target=' + (isbn ? 'isbn' : 'title') + '&query=' + encodeURIComponent(isbn ? n : q), {headers: {Authorization: 'KakaoAK ' + key}});
+    /* 통신이 잠깐 끊겼으면 한 번 더 묻는다 */
+    const r = await ask().catch(() => new Promise(ok => setTimeout(ok, 800)).then(() => me === findNo ? ask() : null)); if (me !== findNo) return; H.textContent = '';
     if (r.status === 401 || r.status === 403) { $('keyBox').hidden = false; return H.append(el('p', '', '카카오가 키를 받아 주지 않았습니다. REST API 키가 맞는지 확인해 주세요.')); }
-    if (!r.ok) throw new Error('카카오 답 ' + r.status); const D = (await r.json()).documents || []; if (me !== findNo) return;
+    if (!r.ok) throw new Error('카카오 답 ' + r.status); let D = (await r.json()).documents || []; if (me !== findNo) return;
+    /* 번호로 찾았는데 여럿이면 번호가 똑같은 첫 책을 쓴다 */
+    if (isbn && n === scanned && D.length > 1) { const same = D.filter(d => (d.isbn || '').split(' ').includes(n)); if (same.length) D = same.slice(0, 1); }
     if (!D.length) return H.append(el('p', '', '찾지 못했습니다. 제목을 줄여서 다시 찾거나, 아래에 저자를 적고 바로 시작하세요.'));
     if ($('add').hidden) return; const auto = isbn && n === scanned && D.length === 1; if (auto) scanned = '';
     for (const d of D) { const b = el('button', 'hit'), t = el('span'), a = (d.authors || []).join(', '); if (/^https:/.test(d.thumbnail || '')) { const i = el('img'); i.src = d.thumbnail; i.alt = ''; b.append(i); }
@@ -525,6 +529,7 @@ async function find() {
         picked = {title: d.title, cover: cv, pub: d.publisher || '', isbn: (d.isbn || '').trim().split(' ').pop()}; $('title').value = d.title; $('author').value = a; if (!auto) return $('start').click(); b.onclick = null; b.disabled = true; b.style.opacity = 1; H.append(b); $('scanInfo').textContent = '책 정보를 채웠습니다. 맞으면 "독서 시작"을 누르세요.'; }; H.append(b); if (auto) b.onclick(); }
   } catch (e) { if (me !== findNo) return; console.error(e); H.textContent = ''; H.append(el('p', '', '지금은 찾을 수 없습니다. 인터넷 연결을 확인하거나 제목과 저자를 직접 적고 시작하세요.')); }
 }
+$('title').oninput = () => { const n = $('title').value.replace(/[^0-9]/g, ''); if (n.length === 13 && n !== scanned && isIsbn($('title').value.trim())) { scanned = n; find(); } };
 $('find').onclick = find; $('title').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) find(); };
 $('keySave').onclick = () => { const k = $('kkey').value.trim(); if (!k) return $('kkey').focus(); try { localStorage.setItem(KK, k); } catch (e) { return toast('키를 저장하지 못했습니다.'); } $('kkey').value = ''; find(); };
 
@@ -1072,7 +1077,7 @@ async function accept(D) {
 function fromHash() { const h = location.hash; if (!h.startsWith('#k=')) return; history.replaceState(null, '', location.pathname); moving(); const D = readLink(h); if (D) accept(D); else $('syMsg').textContent = 'QR의 주소가 잘렸습니다. 다시 찍어 주세요.'; }
 addEventListener('hashchange', fromHash);
 /* 새 판이 올라와 있으면 책꽂이에 있을 때 스스로 바꾼다. 같은 판으로 두 번 새로 열지는 않는다 */
-const VER = '20261227-2210'; let newer = '', looked = 0;
+const VER = '20261227-2225'; let newer = '', looked = 0;
 function renew() { if (!newer || $('home').hidden || scanStream) return; try { if (sessionStorage.getItem('reading-ver') === newer) return; sessionStorage.setItem('reading-ver', newer); } catch (e) { return; } location.reload(); }
 async function look() { if (Date.now() - looked < 60000) return; looked = Date.now(); try { const r = await fetch('index.html', {cache: 'no-cache'}), m = r.ok && /const VER = '([0-9-]+)'/.exec(await r.text()); if (m && m[1] > VER) { newer = m[1]; renew(); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
