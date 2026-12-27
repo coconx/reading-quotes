@@ -81,7 +81,24 @@ select{font:inherit;color:inherit;width:100%;min-height:44px;padding:8px 10px;bo
 .sp .edge+.tx{background:rgba(40,34,32,.6)}
 .sp .tx b{font:600 15px/1.25 "AppleMyungjo","Nanum Myeongjo",Batang,serif;max-height:136px;max-width:100%;overflow:hidden;line-height:1.2}
 .sp .tx i{font:400 12px/1.2 sans-serif;max-height:44px;overflow:hidden;white-space:nowrap}
-.sp img{width:100%;height:100%;object-fit:cover;display:block}
+#slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.slot{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:#fff}
+.slot .pic{height:212px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:6px}
+.slot .pic .cv{max-width:100%}
+.slot .pic>button.look{padding:0;border:0;background:none;max-width:100%;min-height:0;cursor:zoom-in}
+.slot .pic>button.look img{display:block;max-width:100%;max-height:204px;border-radius:2px}
+.slot .none{align-self:stretch;flex:1;display:grid;place-items:center;border:2px dashed var(--sand);border-radius:8px;color:#8a817c;font-size:14px;text-align:center}
+.slot>button{padding-left:4px;padding-right:4px}
+#big{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:12px;background:rgba(40,34,32,.88);cursor:zoom-out}
+#big[hidden]{display:none}
+#big img{max-width:100%;max-height:calc(100vh - 24px)}
+.dropon{outline:4px solid var(--go);outline-offset:3px}
+#cut{position:fixed;inset:0;z-index:20;padding:16px;overflow:auto;background:#f6f5f1}
+#cut .in{max-width:760px;margin:0 auto;text-align:center}
+#cutBox{position:relative;display:inline-block;overflow:hidden;line-height:0;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+#cutBox canvas{max-width:100%;max-height:62vh}
+#cutSel{position:absolute;border:2px solid #fff;box-shadow:0 0 0 4000px rgba(40,34,32,.6);pointer-events:none}
+.sp img{width:100%;height:100%;object-fit:contain;display:block}
 #bk .head{display:flex;gap:16px;align-items:flex-end;margin:10px 0 16px}
 #bk .head>div:last-child{min-width:0}
 .tabs{display:flex;gap:6px;margin:12px 0 0}
@@ -224,11 +241,13 @@ body.drop::after{content:"여기에 놓으세요";position:fixed;inset:12px;z-in
   <div class="head"><div id="bkCover"></div><div><h1 id="bkName"></h1><p class="dim" id="bkInfo"></p></div></div>
   <div class="row"><button class="main grow" id="bkRead"></button><button class="grow" id="bkDone"></button></div>
   <h2>독서기록</h2><div id="bkLog"></div>
-  <h2>표지</h2>
-  <div class="row"><button class="grow" id="cvFind">카카오에서 찾기</button><button class="grow" id="cvPick">표지 사진 넣기</button><button class="link" id="cvDel">표지 빼기</button></div>
-  <h2>책등</h2>
-  <p class="dim">사진이 없으면 표지의 색으로 만듭니다.</p>
-  <div class="row" style="align-items:flex-end"><div id="bkSpine"></div><button class="grow" id="spPick">책등 사진 넣기</button><button class="link" id="spDel">책등 사진 빼기</button></div>
+  <h2>책 사진</h2>
+  <p class="dim pc">그림을 칸에 끌어다 놓거나, 마우스를 칸에 두고 Ctrl+V로 붙여도 됩니다.</p>
+  <div id="slots">
+    <div class="slot" data-kind="cover"><div class="pic" id="picCover"></div><button id="cvPick">표지 사진 넣기</button><button class="link" id="cvFind">카카오에서 찾기</button><button class="link" id="cvDel">표지 빼기</button></div>
+    <div class="slot" data-kind="back"><div class="pic" id="picBack"></div><button id="bcPick">뒷면 사진 넣기</button><button class="link" id="bcDel">뒷면 빼기</button></div>
+    <div class="slot" data-kind="spine"><div class="pic" id="bkSpine"></div><button id="spPick">책등 사진 넣기</button><button class="link" id="spDel">책등 빼기</button></div>
+  </div>
 </section>
 
 <section id="read" hidden>
@@ -315,7 +334,14 @@ body.drop::after{content:"여기에 놓으세요";position:fixed;inset:12px;z-in
 <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
 <input type="file" id="scanLib" accept="image/*" hidden>
 <input type="file" id="mvFile" hidden>
+<div id="big" role="dialog" aria-label="크게 보기" hidden></div>
+<div id="cut" role="dialog" aria-modal="true" aria-label="책등 자르기" hidden><div class="in">
+  <h2 style="margin-top:0">책등만 남기기</h2><p class="dim">책등이 있는 곳을 끌어서 네모로 두르세요. 그대로 쓰려면 바로 "넣기"를 누르세요.</p>
+  <div id="cutBox"><div id="cutSel" hidden></div></div>
+  <div class="row"><button id="cutNo">취소</button><button id="cutTurn">돌리기</button><button class="main grow" id="cutOk">넣기</button></div>
+</div></div>
 <input type="file" id="cvFile" accept="image/*" hidden>
+<input type="file" id="bcFile" accept="image/*" hidden>
 <input type="file" id="spFile" accept="image/*" hidden>
 <div id="toast" role="status" hidden></div>
 </main>
@@ -349,12 +375,15 @@ const span = q => !q.p1 ? '' : q.p2 && q.p2 !== q.p1 ? q.p1 + '~' + q.p2 : q.p1;
 
 /* 책꽂이 */
 let tab = '', picked = null, coverFor = null;
-const covers = {}, spines = {}, bag = k => k === 'spine' ? spines : covers, count = b => b.sessions.reduce((a, s) => a + s.quotes.length, 0), when = b => b.sessions.reduce((a, s) => s.start > a ? s.start : a, '');
+const covers = {}, spines = {}, backs = {}, bag = k => k === 'spine' ? spines : k === 'back' ? backs : covers, count = b => b.sessions.reduce((a, s) => a + s.quotes.length, 0), when = b => b.sessions.reduce((a, s) => s.start > a ? s.start : a, '');
 const INK = [['#c23f35', '#fff'], ['#4c4544', '#fff'], ['#c3a37f', '#33291f'], ['#dad8cf', '#4c4544']], mark = b => [...b.title].reduce((a, x) => a + x.codePointAt(0), 0);
 /* 책등: 찍은 사진이 먼저, 없으면 표지 왼쪽 끝을 늘려 깔고 제목을 세로로 쓴다. 두께와 높이는 제목으로 정해 늘 같다 */
-const thick = b => 40 + mark(b) % 4 * 5;
+/* 책등 크기 [두께, 높이]: 사진이 있으면 사진 비율 그대로라 잘리지 않는다. 넓은 사진은 높이를 줄인다 */
+const lean = {}, body = b => { const h = 176 + mark(b) % 5 * 7, r = spines[b.id] && lean[b.id]; if (!r) return [40 + mark(b) % 4 * 5, h]; const w = 204 * r; return w > 110 ? [110, Math.max(24, Math.round(110 / r))] : [Math.max(12, Math.round(w)), 204]; }, thick = b => body(b)[0];
+/* 사진을 화면에 쓸 수 있게 올려 둔다. 책등은 사진의 비율대로 두께를 정한다 */
+async function hang(x) { if (bag(x.kind)[x.book] || !x.blob) return; if (x.kind === 'spine') try { const z = await createImageBitmap(x.blob); lean[x.book] = z.width / z.height; z.close(); } catch (e) { delete lean[x.book]; } if (!bag(x.kind)[x.book]) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); }
 function spine(b) {
-  const c = el('button', 'sp'), n = mark(b), u = covers[b.id] || b.cover; c.style.width = thick(b) + 'px'; c.style.height = 176 + n % 5 * 7 + 'px'; c.setAttribute('aria-label', b.title + (b.done ? ', 다 읽음' : ''));
+  const c = el('button', 'sp'), n = mark(b), u = covers[b.id] || b.cover; const [w, h] = body(b); c.style.width = w + 'px'; c.style.height = h + 'px'; c.dataset.id = b.id; c.setAttribute('aria-label', b.title + (b.done ? ', 다 읽음' : ''));
   if (spines[b.id]) { const i = el('img'); i.alt = ''; i.src = spines[b.id]; c.append(i); return c; }
   if (u) { const e = el('span', 'edge'); e.style.backgroundImage = 'url("' + u.replace(/["\\\n]/g, encodeURIComponent) + '")'; c.append(e); } else { c.style.background = INK[n % 4][0]; c.style.color = INK[n % 4][1]; }
   const t = el('span', 'tx'); t.append(el('b', '', b.title.length > 17 ? b.title.slice(0, 16).trim() + '…' : b.title), el('i', '', (b.author || '').split(',')[0])); c.append(t); return c;
@@ -364,7 +393,7 @@ function cover(b) {
   const c = el('div', 'cv'), made = () => { c.textContent = ''; const P = INK, k = mark(b) % 4, m = el('div', 'made'); m.style.background = P[k][0]; m.style.color = P[k][1]; m.append(el('span', '', b.title.length > 32 ? b.title.slice(0, 30).trim() + '…' : b.title), el('i', '', b.author || '')); c.append(m); };
   const u = covers[b.id] || b.cover; if (!u) { made(); return c; } const i = el('img'); i.alt = ''; i.onerror = made; i.src = u; c.append(i); return c;
 }
-async function loadCovers() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); if (!$('home').hidden) home(); }
+async function loadCovers() { await loadPics(); if (!$('home').hidden) home(); }
 function dropCover(b, k = 'cover') { bury(k + '-' + b.id, Date.now() - 1); put(); const m = bag(k); if (m[b.id]) URL.revokeObjectURL(m[b.id]); delete m[b.id]; return dbDel(k + '-' + b.id); }
 function home() {
   setTimeout(renew, 0); closeCam(); closeScan(); book = ses = pend = cur = coverFor = picked = null; shots = []; show('home'); const L = db.books.filter(b => !tab || (tab === 'done') === !!b.done).sort((x, y) => when(y) > when(x) ? 1 : when(y) < when(x) ? -1 : 0), H = $('shelf'); H.textContent = '';
@@ -372,7 +401,7 @@ function home() {
   $('tabs').hidden = !db.books.length; for (const t of document.querySelectorAll('[data-t]')) t.setAttribute('aria-pressed', t.dataset.t === tab);
   const sp = db.view === 'spine'; H.className = sp ? 'spines' : ''; $('modes').hidden = !db.books.length; for (const t of document.querySelectorAll('[data-v]')) t.setAttribute('aria-pressed', t.dataset.v === (db.view || ''));
   if (sp) { const W = H.clientWidth - 8; let r = null, w = 0; for (const b of L) { if (!r || w + thick(b) > W) { r = el('div', 'board'); H.append(r); w = 0; } const c = spine(b); c.onclick = () => detail(b); r.append(c); w += thick(b); } return; }
-  for (const b of L) { const c = el('button', 'bk'), n = count(b), st = el('div', 'stand'); st.append(cover(b)); c.append(st, el('span', 'nm', b.title), el('span', 'st', (b.done ? '다 읽음, ' : '') + '블럭 ' + n + '개')); c.onclick = () => detail(b); H.append(c); }
+  for (const b of L) { const c = el('button', 'bk'), n = count(b); c.dataset.id = b.id; const st = el('div', 'stand'); st.append(cover(b)); c.append(st, el('span', 'nm', b.title), el('span', 'st', (b.done ? '다 읽음, ' : '') + '블럭 ' + n + '개')); c.onclick = () => detail(b); H.append(c); }
 }
 for (const t of document.querySelectorAll('[data-t]')) t.onclick = () => { tab = t.dataset.t; home(); };
 function adding(b) { show('add'); findNo++; scanNo++; scanned = ''; $('scanInfo').textContent = SCAN_TIP; coverFor = b || null; $('addTitle').textContent = b ? '표지 찾기' : '책 추가'; $('start').hidden = !!b; $('hits').textContent = ''; $('keyBox').hidden = true; $('since').value = today(); $('title').value = b ? b.title : ''; $('author').value = b ? b.author || '' : ''; if (b) find(); }
@@ -383,23 +412,42 @@ let one = null;
 function detail(b) {
   one = b; show('bk'); $('bkCover').textContent = ''; $('bkCover').append(cover(b)); $('bkName').textContent = b.title; const open = b.sessions.find(s => !s.end);
   $('bkInfo').textContent = [b.author, b.pub, b.done ? '다 읽음 ' + b.done : '읽는 중', '블럭 ' + count(b) + '개'].filter(Boolean).join(', ');
-  $('bkRead').textContent = open ? '이어서 읽기' : '다시 읽기'; $('bkDone').textContent = b.done ? '읽는 중으로' : '다 읽음'; $('cvDel').hidden = !covers[b.id] && !b.cover; const q = spine(b); q.disabled = true; q.style.opacity = 1; $('bkSpine').textContent = ''; $('bkSpine').append(q); $('spDel').hidden = !spines[b.id];
+  $('bkRead').textContent = open ? '이어서 읽기' : '다시 읽기'; $('bkDone').textContent = b.done ? '읽는 중으로' : '다 읽음'; $('cvDel').hidden = !covers[b.id] && !b.cover; const q = spine(b); q.disabled = true; q.style.opacity = 1; $('bkSpine').textContent = ''; $('bkSpine').append(q); $('spDel').hidden = !spines[b.id]; $('bcDel').hidden = !backs[b.id];
+  for (const [id, u, t] of [['picCover', covers[b.id] || b.cover, '표지'], ['picBack', backs[b.id], '뒷면']]) { const P = $(id); P.textContent = ''; if (!u) { P.append(el('div', 'none', t + ' 없음')); continue; } const k = el('button', 'look'), i = el('img'); i.alt = t + ' 크게 보기'; i.src = u; i.onerror = () => { P.textContent = ''; P.append(el('div', 'none', t + ' 없음')); }; k.append(i); k.onclick = () => { const z = el('img'); z.alt = t; z.src = u; $('big').textContent = ''; $('big').append(z); $('big').hidden = false; }; P.append(k); }
   const L = $('bkLog'); L.textContent = ''; for (const s of b.sessions.filter(s => s.end)) { const k = el('button', '', s.start + (s.end !== s.start ? '~' + s.end : '') + ' 기록(블럭 ' + s.quotes.length + '개)'); k.onclick = async () => { book = b; ses = s; shots = await dbAll(s.id); out(); }; const r = el('div', 'row'); r.append(k); L.append(r); }
   if (!L.children.length) L.append(el('p', 'dim', '"독서 종료"를 누르면 독서기록이 여기에 모입니다.'));
 }
 $('bkBack').onclick = home; $('bkRead').onclick = () => begin(one);
 $('bkDone').onclick = () => { one.done = one.done ? '' : today(); if (put()) detail(one); };
-$('bkDel').onclick = () => { const b = one; if (!confirm('"' + b.title + '"의 블럭 ' + count(b) + '개와 독서기록을 모두 지울까요?' + both())) return; b.sessions.forEach(x => dbPurge(x.id)); dropCover(b); dropCover(b, 'spine'); db.books = db.books.filter(x => x !== b); for (const i of b.alt || []) bury(i); put(); home(); };
+$('bkDel').onclick = () => { const b = one; if (!confirm('"' + b.title + '"의 블럭 ' + count(b) + '개와 독서기록을 모두 지울까요?' + both())) return; b.sessions.forEach(x => dbPurge(x.id)); dropCover(b); dropCover(b, 'spine'); dropCover(b, 'back'); db.books = db.books.filter(x => x !== b); for (const i of b.alt || []) bury(i); put(); home(); };
 $('cvFind').onclick = () => adding(one); $('cvPick').onclick = () => $('cvFile').click();
 $('cvDel').onclick = async () => { const b = one; await dropCover(b); b.cover = ''; if (put()) detail(b); };
+$('bcPick').onclick = () => $('bcFile').click(); $('bcDel').onclick = async () => { const b = one; await dropCover(b, 'back'); detail(b); }; $('big').onclick = () => { $('big').hidden = true; };
 $('spPick').onclick = () => $('spFile').click(); $('spDel').onclick = async () => { const b = one; await dropCover(b, 'spine'); detail(b); };
-for (const [i, kind] of [['cvFile', 'cover'], ['spFile', 'spine']]) $(i).onchange = async e => {
-  const f = e.target.files[0], b = one; e.target.value = ''; if (!f) return;
-  try {
-    const im = await bitmap(f), k = Math.min(1, 480 / Math.max(im.naturalWidth, im.naturalHeight)), c = el('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); await dropCover(b, kind); await dbPut({id: kind + '-' + b.id, ses: 'covers', kind, book: b.id, at: Date.now(), blob}); bag(kind)[b.id] = URL.createObjectURL(blob); if (one === b && !$('bk').hidden) detail(b);
-  } catch (x) { console.error(x); toast('사진을 열지 못했습니다.'); }
-};
+async function hangNew(id, kind, c) {
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)), b = db.books.find(x => x.id === id || (x.alt || []).includes(id)); if (!b || !blob) return;
+  await dropCover(b, kind); const x = {id: kind + '-' + b.id, ses: 'covers', kind, book: b.id, at: Date.now(), blob}; await dbPut(x); await hang(x); if (one === b && !$('bk').hidden) detail(b); else if (!$('home').hidden) home();
+}
+const shrink = (src, x, y, w, h, side) => { const k = Math.min(1, side / Math.max(w, h)), c = el('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext('2d').drawImage(src, x, y, w, h, 0, 0, c.width, c.height); return c; };
+/* 그림을 책에 건다. 가늘고 긴 그림은 책등, 나머지는 표지로 본다 */
+async function pin(f, b, kind) {
+  try { const im = await bitmap(f), w = im.naturalWidth, h = im.naturalHeight; if (!kind) kind = Math.max(w, h) / Math.min(w, h) >= 2.2 ? 'spine' : 'cover'; if (kind === 'spine') cutOpen(im, b); else await hangNew(b.id, kind, shrink(im, 0, 0, w, h, kind === 'back' ? 1400 : 480)); }
+  catch (x) { console.error(x); toast('사진을 열지 못했습니다.'); }
+}
+for (const [i, kind] of [['cvFile', 'cover'], ['bcFile', 'back'], ['spFile', 'spine']]) $(i).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) pin(f, one, kind); };
+/* 책등 자르기: 누워 있는 책등은 세워서 연다 */
+let cut = null;
+function cutOpen(im, b) { cut = {id: b.id, c: shrink(im, 0, 0, im.naturalWidth, im.naturalHeight, 1800), r: null}; $('cut').hidden = false; if (cut.c.width / cut.c.height >= 2.2) cutTurn(); else cutShow(); $('cutOk').focus(); }
+function cutShow() { const B = $('cutBox'), o = B.querySelector('canvas'); if (o !== cut.c) { if (o) o.remove(); B.prepend(cut.c); } const S = $('cutSel'), r = cut.r; S.hidden = !r; if (r) { S.style.left = r[0] * 100 + '%'; S.style.top = r[1] * 100 + '%'; S.style.width = r[2] * 100 + '%'; S.style.height = r[3] * 100 + '%'; } }
+function cutTurn() { const a = cut.c, c = el('canvas'), g = c.getContext('2d'); c.width = a.height; c.height = a.width; g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(a, 0, 0); cut.c = c; cut.r = null; cutShow(); }
+function cutClose() { cut = null; $('cut').hidden = true; const o = $('cutBox').querySelector('canvas'); if (o) o.remove(); }
+{ let from = null; const B = $('cutBox'), at = e => { const q = cut.c.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)), Math.max(0, Math.min(1, (e.clientY - q.top) / q.height))]; };
+  B.onpointerdown = e => { if (!cut || e.button) return; e.preventDefault(); from = at(e); try { B.setPointerCapture(e.pointerId); } catch (x) {} };
+  B.onpointermove = e => { if (!from || !cut) return; const p = at(e); cut.r = [Math.min(from[0], p[0]), Math.min(from[1], p[1]), Math.abs(p[0] - from[0]), Math.abs(p[1] - from[1])]; cutShow(); };
+  B.onpointerup = B.onpointercancel = () => { from = null; if (cut && cut.r && (cut.r[2] * cut.c.width < 12 || cut.r[3] * cut.c.height < 12)) { cut.r = null; cutShow(); } }; }
+$('cutTurn').onclick = cutTurn; $('cutNo').onclick = cutClose;
+$('cutOk').onclick = async () => { if (!cut) return; const {id, c, r} = cut, q = r || [0, 0, 1, 1]; cutClose(); try { await hangNew(id, 'spine', shrink(c, q[0] * c.width, q[1] * c.height, q[2] * c.width, q[3] * c.height, 720)); toast('책등을 넣었습니다.'); } catch (x) { console.error(x); toast('책등을 넣지 못했습니다.'); } };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (cut) cutClose(); $('big').hidden = true; } });
 async function begin(b, fresh, since) {
   book = b; ses = b.sessions.find(s => !s.end);
   if (!ses) { ses = {id: uid(), start: since || today(), end: null, quotes: []}; b.sessions.push(ses); put(); }
@@ -972,7 +1020,9 @@ const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload 
 /* 차례와 상관없이 내용이 같은지 본다 */
 const canon = v => Array.isArray(v) ? (v.length && v[0] && v[0].id ? [...v].sort((a, b) => a.id < b.id ? -1 : 1) : v).map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
 const face = D => JSON.stringify(canon({books: D.books, gone: D.gone || {}}));
-const picName = x => 'p/' + x.id + '-' + (x.ses === 'covers' ? x.m || 1 : 0) + '.jpg';
+/* 책 사진의 파일 이름은 책이름_앞표지, 책이름_뒷면, 책이름_책등이다. 이름이 같은 책이 또 있으면 뒤엣것에 번호 조각을 붙인다 */
+const plain = t => [...(t || '').normalize('NFC').replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ一-龥ぁ-んァ-ヶ ,.!'()&+~-]/g, ' ').replace(/ +/g, ' ').replace(/^[ .]+|[ .]+$/g, '')].slice(0, 60).join('').trim() || '제목 없음';
+const picName = x => { if (x.ses !== 'covers') return 'p/' + x.id + '-0.jpg'; const b = db.books.find(b => b.id === x.book), n = plain(b && b.title), twin = db.books.some(o => o.id < x.book && plain(o.title) === n); return '책사진/' + n + (twin ? '_' + x.book.slice(-4) : '') + '_' + ({spine: '책등', back: '뒷면'}[x.kind] || '앞표지') + '.jpg'; };
 const pics = () => store('readonly').then(o => req(o.getAll()));
 async function sync() {
   if (!cfg) return; if (syncing) { dirty = true; return; } if (Date.now() < stopAt) return; clearTimeout(later); syncing = true; const mine = cfg, up = {}; let more = true, turn = 0, changed = false;
@@ -983,7 +1033,7 @@ async function sync() {
       /* 받기 */
       let far = '', same = {}; if (T.has('books.json')) { const D = JSON.parse(await (await hub(R + 'blobs/' + T.get('books.json'), null, 'GET', true)).text()); if (!Array.isArray(D.books)) throw new Error('모르는 모양'); far = face(D); if (cfg !== mine) return; if (far !== face(db)) { for (const b of D.books) if (b.cover && !/^https:/.test(b.cover)) b.cover = ''; const n0 = db.books.length; same = merge(D); await fold(); put(true); changed = true; if (db.books.length > n0) qrOff(true); } }
       const S = new Set(db.books.flatMap(b => b.sessions.map(s => s.id))), ids = new Set(db.books.map(b => b.id)), alt = {}; for (const b of db.books) for (const i of b.alt || []) alt[i] = b.id;
-      const seenM = known.meta = known.meta || {}, sent = known.sent = known.sent || {}, have = new Map((await pics()).map(x => [x.id, x.m || 1])), M = [...T].filter(([k, v]) => /^p\/.*\.json$/.test(k) && seenM[k] !== v); let got = 0;
+      const files = known.files = known.files || {}, seenM = known.meta = known.meta || {}, sent = known.sent = known.sent || {}, have = new Map((await pics()).map(x => [x.id, x.m || 1])), M = [...T].filter(([k, v]) => /^p\/.*\.json$/.test(k) && seenM[k] !== v); let got = 0;
       for (const [k, sha] of M) {
         const x = JSON.parse(await (await hub(R + 'blobs/' + sha, null, 'GET', true)).text()), file = T.get(x.file), id0 = x.id; if (cfg !== mine) return; status('사진을 받는 중입니다. ' + ++got + '/' + M.length); const {file: _, type, ...y} = x;
         if (y.ses === 'covers' && !ids.has(y.book) && alt[y.book]) { y.book = alt[y.book]; y.id = (y.kind || 'cover') + '-' + y.book; }
@@ -991,24 +1041,28 @@ async function sync() {
           y.blob = new Blob([await (await hub(R + 'blobs/' + file, null, 'GET', true)).arrayBuffer()], {type: type || 'image/jpeg'}); await dbPut(y, true); have.set(y.id, y.m || 1); changed = true; if (y.id === id0) sent[id0] = y.m || 1;
           if (y.ses === 'covers' && bag(y.kind)[y.book]) { URL.revokeObjectURL(bag(y.kind)[y.book]); delete bag(y.kind)[y.book]; }
         } else if (have.get(id0) === (x.m || 1)) sent[id0] = x.m || 1;
-        seenM[k] = sha; keep(SS, known);
+        seenM[k] = sha; files[id0] = x.file; keep(SS, known);
       }
       /* 다른 기기에서 지운 사진 */
       const all = await pics(); for (const x of all) if ((db.gone || {})[x.id] >= (x.m || 1)) { await dbDel(x.id); x.blob = null; changed = true; if (x.ses === 'covers' && bag(x.kind)[x.book]) { URL.revokeObjectURL(bag(x.kind)[x.book]); delete bag(x.kind)[x.book]; } }
       if (changed) { await refresh(); changed = false; } if (cfg !== mine) return;
       /* 올리기: 한 번에 열 장씩 */
-      const E = [], done = {}, P = all.filter(x => x.blob && x.state !== 'wait' && x.state !== 'busy' && (x.ses === 'covers' ? ids.has(x.book) : S.has(x.ses)) && !(sent[x.id] === (x.m || 1) && T.has('p/' + x.id + '.json'))); const first = face(db) !== far; more = P.length > (first ? 0 : 10);
+      const E = [], done = {}, named = {}, lone = (id, f) => !Object.keys(files).some(i => i !== id && files[i] === f && T.has('p/' + i + '.json') && !((db.gone || {})[i] && !all.some(x => x.id === i && x.blob))), gone = f => E.push({path: f, mode: '100644', type: 'blob', sha: null}), P = all.filter(x => x.blob && x.state !== 'wait' && x.state !== 'busy' && (x.ses === 'covers' ? ids.has(x.book) : S.has(x.ses)) && !(sent[x.id] === (x.m || 1) && T.has('p/' + x.id + '.json') && (x.ses !== 'covers' || T.has(picName(x))))); const first = face(db) !== far; more = P.length > (first ? 0 : 10);
       for (const [n, x] of P.slice(0, first ? 0 : 10).entries()) {
-        status('사진을 올리는 중입니다. 남은 사진 ' + (P.length - n) + '장'); const f = picName(x), {blob, ...y} = x; if (!T.has(f)) { up[f] = up[f] || (await hub(R + 'blobs', {content: await b64(blob), encoding: 'base64'})).sha; E.push({path: f, mode: '100644', type: 'blob', sha: up[f]}); }
+        status('사진을 올리는 중입니다. 남은 사진 ' + (P.length - n) + '장'); const f = picName(x), {blob, ...y} = x; if (x.ses === 'covers' || !T.has(f)) { const u = f + '@' + (x.m || 1); up[u] = up[u] || (await hub(R + 'blobs', {content: await b64(blob), encoding: 'base64'})).sha; E.push({path: f, mode: '100644', type: 'blob', sha: up[u]}); }
+        const was = files[x.id]; if (was && was !== f && T.has(was) && lone(x.id, was)) gone(was); named[x.id] = f;
         for (const k of T.keys()) if (k !== f && k.startsWith('p/' + x.id + '-') && /^[0-9]+\.jpg$/.test(k.slice(3 + x.id.length))) E.push({path: k, mode: '100644', type: 'blob', sha: null});
         E.push({path: 'p/' + x.id + '.json', mode: '100644', type: 'blob', content: JSON.stringify({...y, file: f, type: blob.type})}); done[x.id] = x.m || 1;
       }
       const live = new Set(all.filter(x => x.blob).map(x => x.id)); for (const k of T.keys()) { const m = /^p\/(.+?)(?:\.json|-[0-9]+\.jpg)$/.exec(k); if (m && (db.gone || {})[m[1]] && !live.has(m[1])) E.push({path: k, mode: '100644', type: 'blob', sha: null}); }
+      for (const id in files) if ((db.gone || {})[id] && !live.has(id) && T.has(files[id]) && lone(id, files[id])) gone(files[id]);
+      /* 같은 파일을 지우고 또 쓰지 않게, 쓰는 쪽을 남긴다 */
+      const once = new Map(); for (const e of E) if (!once.has(e.path) || e.sha !== null) once.set(e.path, e); E.length = 0; E.push(...once.values());
       if (face(db) !== far) E.push({path: 'books.json', mode: '100644', type: 'blob', content: JSON.stringify({app: 'hangujeol', v: 1, books: db.books, gone: db.gone || {}})});
       if (!E.length) { known.head = head; keep(SS, known); continue; }
       const t = await hub(R + 'trees', {base_tree: tree.sha, tree: E}), c = await hub(R + 'commits', {message: '한구절 맞춤', tree: t.sha, parents: [head]}); if (cfg !== mine) return;
       try { await hub(R + 'refs/heads/' + mine.b, {sha: c.sha, force: false}, 'PATCH'); } catch (e) { if (e.code !== 422 && e.code !== 409) throw e; more = dirty = true; await new Promise(r => setTimeout(r, 300 + Math.random() * 900)); continue; }
-      for (const id in done) sent[id] = done[id]; known.head = c.sha; keep(SS, known); if (more) dirty = true;
+      for (const id in done) { sent[id] = done[id]; files[id] = named[id]; } known.head = c.sha; keep(SS, known); if (more) dirty = true;
     }
     const d = new Date(); status('저절로 맞추고 있습니다. 마지막으로 맞춘 때 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
   } catch (e) {
@@ -1028,7 +1082,7 @@ async function refresh() {
   } else if (!$('home').hidden) home(); else if (!$('bk').hidden) { if (one) detail(one); else home(); }
   scrollTo(0, y);
 }
-async function loadPics() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); }
+async function loadPics() { for (const x of await dbAll('covers')) await hang(x); }
 function syShow() { $('syOff').hidden = !!cfg; $('syCon').hidden = !cfg; $('syQr').hidden = true; $('syPic').textContent = ''; $('syMsg').textContent = ''; $('syPick').hidden = true; $('syncLine').hidden = !cfg; qrRow(); }
 async function link(t, r) {
   const say = x => { $('syMsg').textContent = x; }; say('연결하는 중입니다.'); /* 확인이 끝나기 전에는 cfg에 넣지 않아 아무것도 올라가지 않는다 */
@@ -1077,8 +1131,8 @@ async function accept(D) {
 function fromHash() { const h = location.hash; if (!h.startsWith('#k=')) return; history.replaceState(null, '', location.pathname); moving(); const D = readLink(h); if (D) accept(D); else $('syMsg').textContent = 'QR의 주소가 잘렸습니다. 다시 찍어 주세요.'; }
 addEventListener('hashchange', fromHash);
 /* 새 판이 올라와 있으면 책꽂이에 있을 때 스스로 바꾼다. 같은 판으로 두 번 새로 열지는 않는다 */
-const VER = '20261227-2225'; let newer = '', looked = 0;
-function renew() { if (!newer || $('home').hidden || scanStream) return; try { if (sessionStorage.getItem('reading-ver') === newer) return; sessionStorage.setItem('reading-ver', newer); } catch (e) { return; } location.reload(); }
+const VER = '20261227-2300'; let newer = '', looked = 0;
+function renew() { if (!newer || $('home').hidden || scanStream || cut) return; try { if (sessionStorage.getItem('reading-ver') === newer) return; sessionStorage.setItem('reading-ver', newer); } catch (e) { return; } location.reload(); }
 async function look() { if (Date.now() - looked < 60000) return; looked = Date.now(); try { const r = await fetch('index.html', {cache: 'no-cache'}), m = r.ok && /const VER = '([0-9-]+)'/.exec(await r.text()); if (m && m[1] > VER) { newer = m[1]; renew(); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
 async function drawQr(box) { const W = await qrMaker(), o = await W.writeBarcode(keyLink(), {format: 'QRCode', scale: 6}); if (!o.image) throw new Error(o.error || 'QR을 만들지 못함'); const i = el('img'), u = URL.createObjectURL(o.image); i.alt = '다른 기기 연결용 QR'; i.style.cssText = 'width:100%;display:block;image-rendering:pixelated'; i.onload = () => URL.revokeObjectURL(u); i.src = u; box.textContent = ''; box.append(i); }
@@ -1102,15 +1156,21 @@ addEventListener('storage', e => { if (e.key === KEY && e.newValue) try { merge(
 
 /* 컴퓨터: 끌어다 놓기, 붙여넣기, 화살표 키 */
 function feed(id, F) { const d = new DataTransfer(); for (const f of F) d.items.add(f); $(id).files = d.files; $(id).dispatchEvent(new Event('change')); }
-function take(F) {
+function take(F, on) {
+  if (cut) { toast('먼저 "넣기"나 "취소"를 눌러 주세요.'); return true; }
   const h = F.find(f => /[.]hgj$/i.test(f.name)); if (h) { if ($('home').hidden && $('move').hidden) { toast('책꽂이에서 놓아 주세요.'); return true; } if ($('move').hidden) moving(); bring(h); return true; }
-  const P = F.filter(f => f.type.startsWith('image/')); if (!P.length) return false; const to = !$('read').hidden || !$('page').hidden ? 'lib' : !$('toc').hidden ? 'tocLibF' : !$('add').hidden ? 'scanLib' : !$('bk').hidden ? 'cvFile' : '';
-  if (!to) { toast('책을 연 뒤에 사진을 놓아 주세요.'); return true; } feed(to, to === 'scanLib' || to === 'cvFile' ? P.slice(0, 1) : P); return true;
+  const P = F.filter(f => f.type.startsWith('image/')); if (!P.length) return false;
+  /* 책꽂이의 책 위나 책 화면에 놓은 그림은 책등이나 표지로 건다 */
+  const hit = !$('home').hidden && on && on.closest && on.closest('[data-id]'), b = hit ? db.books.find(x => x.id === hit.dataset.id) : !$('bk').hidden ? one : null;
+  if (b) { pin(P[0], b, hit ? (db.view === 'spine' ? 'spine' : '') : ((on && on.closest ? on.closest('.slot') : document.querySelector('.slot:hover')) || {dataset: {}}).dataset.kind || ''); return true; }
+  const to = !$('read').hidden || !$('page').hidden ? 'lib' : !$('toc').hidden ? 'tocLibF' : !$('add').hidden ? 'scanLib' : '';
+  if (!to) { toast('책 위에 놓거나, 책을 연 뒤에 놓아 주세요.'); return true; } feed(to, to === 'scanLib' ? P.slice(0, 1) : P); return true;
 }
 const hasFile = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-document.addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); document.body.classList.add('drop'); } });
-document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
-document.addEventListener('drop', e => { document.body.classList.remove('drop'); if (!hasFile(e)) return; e.preventDefault(); if (!take([...e.dataTransfer.files])) toast('사진이나 한구절 파일을 놓아 주세요.'); });
+let aimed = null; const aim = x => { if (aimed !== x) { if (aimed) aimed.classList.remove('dropon'); aimed = x; if (x) x.classList.add('dropon'); } };
+document.addEventListener('dragover', e => { if (!hasFile(e)) return; e.preventDefault(); const pic = [...e.dataTransfer.items].some(i => i.type.startsWith('image/')), t = pic && e.target.closest ? e.target.closest(!$('home').hidden ? '[data-id]' : '.slot') : null; aim(t); document.body.classList.toggle('drop', !t && !(pic && !$('home').hidden)); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) { aim(null); document.body.classList.remove('drop'); } });
+document.addEventListener('drop', e => { aim(null); document.body.classList.remove('drop'); if (!hasFile(e)) return; e.preventDefault(); if (!take([...e.dataTransfer.files], e.target)) toast('사진이나 한구절 파일을 놓아 주세요.'); });
 document.addEventListener('paste', e => { const F = [...(e.clipboardData ? e.clipboardData.files : [])]; if (F.length && take(F)) e.preventDefault(); });
 document.addEventListener('keydown', e => { if ($('page').hidden || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d && shots[si + d]) { e.preventDefault(); view(si + d); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
