@@ -151,6 +151,10 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
 main{max-width:1160px;padding-left:24px;padding-right:24px}
 main>section:not(#home):not(#page){max-width:720px;margin:0 auto}
 #shelf{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+/* 책 화면 맨 위의 표지는 1.5배 */
+#bkCover .cv{width:144px;height:210px}
+#bkCover .made{font-size:19px;padding:18px 12px 15px 20px}
+#bkCover .made i{font-size:16px}
 #page{display:grid;grid-template-columns:minmax(0,1fr) 400px;column-gap:24px;align-content:start}
 #page>.top,#page>.nav{grid-column:1/-1}
 #page>#stage{grid-column:1;max-height:calc(100vh - 190px)}
@@ -1131,7 +1135,7 @@ async function accept(D) {
 function fromHash() { const h = location.hash; if (!h.startsWith('#k=')) return; history.replaceState(null, '', location.pathname); moving(); const D = readLink(h); if (D) accept(D); else $('syMsg').textContent = 'QR의 주소가 잘렸습니다. 다시 찍어 주세요.'; }
 addEventListener('hashchange', fromHash);
 /* 새 판이 올라와 있으면 책꽂이에 있을 때 스스로 바꾼다. 같은 판으로 두 번 새로 열지는 않는다 */
-const VER = '20261227-2300'; let newer = '', looked = 0;
+const VER = '20261227-2320'; let newer = '', looked = 0;
 function renew() { if (!newer || $('home').hidden || scanStream || cut) return; try { if (sessionStorage.getItem('reading-ver') === newer) return; sessionStorage.setItem('reading-ver', newer); } catch (e) { return; } location.reload(); }
 async function look() { if (Date.now() - looked < 60000) return; looked = Date.now(); try { const r = await fetch('index.html', {cache: 'no-cache'}), m = r.ok && /const VER = '([0-9-]+)'/.exec(await r.text()); if (m && m[1] > VER) { newer = m[1]; renew(); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
