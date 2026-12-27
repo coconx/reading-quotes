@@ -114,6 +114,37 @@ select{font:inherit;color:inherit;width:100%;min-height:44px;padding:8px 10px;bo
 #liveDone{justify-self:end}
 pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;font:14px/1.65 ui-monospace,Consolas,"Malgun Gothic",monospace;overflow-wrap:anywhere}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:22px;max-width:90vw}
+.copy{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.copy select{width:auto;flex:1 1 130px;margin:0}
+.copy button{flex:1 1 130px}
+.pickq{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:600;color:var(--go);cursor:pointer}
+.rail .pickq{margin-left:6px}
+.pickq input{width:20px;height:20px;margin:0;accent-color:var(--go)}
+#blist{display:none;list-style:none;margin:0 0 10px;padding:0}
+#blist li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--stone)}
+#blist input{width:20px;height:20px;margin:3px 0 0;flex:0 0 auto;accent-color:var(--go)}
+#blist button{flex:1;min-width:0;min-height:0;padding:0;border:0;background:none;text-align:left}
+#blist button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.5}
+#blist .on b{text-decoration:underline;text-underline-offset:3px}
+#blist b{font-size:14px;color:var(--go)}
+.pc{display:none}
+@media(hover:hover) and (pointer:fine){.pc{display:block}}
+/* 컴퓨터: 왼쪽에 사진, 오른쪽에 고른 구절 */
+@media(min-width:1000px){
+main{max-width:1160px;padding-left:24px;padding-right:24px}
+main>section:not(#home):not(#page){max-width:720px;margin:0 auto}
+#shelf{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+#page{display:grid;grid-template-columns:minmax(0,1fr) 400px;column-gap:24px;align-content:start}
+#page>.top,#page>.nav{grid-column:1/-1}
+#page>#stage{grid-column:1;max-height:calc(100vh - 190px)}
+#page>.row{grid-column:1}
+#page>#panel{grid-column:2;grid-row:3/span 2;align-self:start;top:12px;bottom:auto;margin:0;padding:16px;max-height:calc(100vh - 24px);border:0;border-radius:14px;background:var(--card)}
+#panel .card{padding:0;margin:6px 0 12px}
+#panel #note{min-height:110px}
+#panel #chips{display:none}
+#panel #blist{display:block}
+}
+body.drop::after{content:"여기에 놓으세요";position:fixed;inset:12px;z-index:9;display:grid;place-items:center;border:3px dashed var(--go);border-radius:18px;background:rgba(246,245,241,.9);font-size:24px;font-weight:600;pointer-events:none}
 </style>
 </head>
 <body>
@@ -124,6 +155,21 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
   <div class="tabs" id="tabs"><button data-t="">모두</button><button data-t="now">읽는 중</button><button data-t="done">다 읽은 책</button></div>
   <div class="tabs" id="modes" role="group" aria-label="책꽂이 모양"><button data-v="">표지로 보기</button><button data-v="spine">책등으로 보기</button></div>
   <div id="shelf"></div>
+  <button class="link" id="moveBtn">다른 기기로 옮기기</button>
+</section>
+
+<section id="move" hidden>
+  <div class="top"><button class="link" id="mvBack">책꽂이로</button></div>
+  <h1>다른 기기로 옮기기</h1>
+  <p class="dim">책, 구절, 표지, 사진을 파일 하나에 담습니다. 다른 기기에서 그 파일을 가져오면 두 기기의 기록을 합칩니다. 카카오 키는 담지 않습니다.</p>
+  <h2>이 기기의 기록 내보내기</h2>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:inherit"><input type="checkbox" id="mvPhotos" checked style="width:22px;height:22px">책을 찍은 사진도 담기</label>
+  <p class="dim" id="mvInfo" role="status"></p>
+  <div class="row"><button class="main grow" id="mvShare" hidden>공유</button><button class="grow" id="mvSave">파일로 저장</button></div>
+  <h2>다른 기기의 기록 가져오기</h2>
+  <div class="row"><button class="dark grow" id="mvPick">파일 고르기</button></div>
+  <p class="dim pc">한구절 파일을 이 창에 끌어다 놓아도 됩니다.</p>
+  <p id="mvDone" role="status"></p>
 </section>
 
 <section id="add" hidden>
@@ -164,7 +210,9 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
   <label for="since2">독서 시작일</label><input id="since2" type="date" style="max-width:200px">
   <div class="row"><button class="main grow" id="shoot">연달아 찍기</button><button class="grow" id="pick">사진첩에서 여러 장</button></div>
   <div class="row"><button class="dark grow" id="choose" hidden></button></div>
+  <p class="dim pc">사진을 이 창에 끌어다 놓거나 붙여넣어도 됩니다.</p>
   <button class="link" id="typed">직접 적기</button><button class="link" id="tocBtn"></button>
+  <div class="copy"><select data-fmt aria-label="복사할 모양"><option value="md">옵시디언용</option><option value="blog">블로그용</option><option value="text">글자만</option></select><button class="dark" data-copy></button></div>
   <ol class="rail" id="quotes"></ol>
   <p class="dim" id="empty">아직 모은 구절이 없습니다.</p>
 </section>
@@ -191,6 +239,8 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
   <div class="row" style="margin:2px 0"><button class="link" id="bigBtn">크게 보기</button><button class="link" id="cropBtn">읽을 곳만 자르기</button><button class="link" id="dropShot">사진 지우기</button></div>
   <div id="panel">
     <div id="chips" aria-label="고른 블럭"></div>
+    <ul id="blist" aria-label="고른 블럭"></ul>
+    <div class="pc"><div class="copy"><select data-fmt aria-label="복사할 모양"><option value="md">옵시디언용</option><option value="blog">블로그용</option><option value="text">글자만</option></select><button class="dark" data-copy></button></div></div>
     <div id="guide" role="status" aria-live="polite"></div>
     <div id="stops" hidden>
       <div class="stop"><b style="color:var(--go)">출발</b><button data-m="a,-1" aria-label="출발을 앞 단어로">앞</button><button data-m="a,1" aria-label="출발을 뒤 단어로">뒤</button></div>
@@ -200,7 +250,7 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
       <div class="card serif" id="preview"></div>
       <textarea id="note" aria-label="내 생각" placeholder="내 생각(적지 않아도 됩니다)" style="min-height:46px"></textarea>
       <select id="chapSel" aria-label="이 블럭의 장" hidden></select>
-      <button class="link" id="fix">글자 고치기</button><button class="link" id="undo">이 블럭 지우기</button>
+      <button class="link" id="copyOne">이 블럭 복사</button><button class="link" id="fix">글자 고치기</button><button class="link" id="undo">이 블럭 지우기</button>
     </div>
     <button class="link" id="reset" hidden>출발 취소</button>
   </div>
@@ -227,7 +277,7 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
 <section id="out" hidden>
   <div class="top"><button class="link" id="outBack">책꽂이로</button><button class="link" id="reopen">구절 더 모으기</button></div>
   <h1>독서기록</h1>
-  <div class="row"><button class="main grow" id="share">공유</button><button class="grow" id="copy">복사</button><button class="grow" id="down">파일 저장</button><button class="grow" id="obs">옵시디언으로</button></div>
+  <div class="row"><button class="main grow" id="share">공유</button><button class="grow" id="copy">복사</button><button class="grow" id="copyBlog">블로그용 복사</button><button class="grow" id="down">파일 저장</button><button class="grow" id="obs">옵시디언으로</button></div>
   <pre id="md"></pre>
   <button class="link" id="purge" hidden></button>
 </section>
@@ -237,6 +287,7 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
 <input type="file" id="tocLibF" accept="image/*" multiple hidden>
 <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
 <input type="file" id="scanLib" accept="image/*" hidden>
+<input type="file" id="mvFile" hidden>
 <input type="file" id="cvFile" accept="image/*" hidden>
 <input type="file" id="spFile" accept="image/*" hidden>
 <div id="toast" role="status" hidden></div>
@@ -253,9 +304,20 @@ let book = null, ses = null, shots = [], si = 0, pend = null, cur = null, form =
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
-function put() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { toast('저장하지 못했습니다. 독서기록을 먼저 내보내 주세요.'); return false; } }
+/* 책, 독서, 구절마다 마지막으로 바뀐 때(m)를, 지운 것은 지운 때(gone)를 적는다. 두 기기의 기록을 합칠 때 쓴다 */
+let last = new Map();
+const each = (B, f) => { for (const b of B) { f(b, 'sessions'); for (const s of b.sessions) { f(s, 'quotes'); for (const q of s.quotes) f(q, ''); } } };
+const bare = (x, k) => JSON.stringify({...x, m: 0, ...(k ? {[k]: 0} : {})});
+function rebase() { last = new Map(); each(db.books, (x, k) => { x.id = x.id || uid(); x.m = x.m || 1; last.set(x.id, bare(x, k)); }); }
+function stamp() {
+  const t = Date.now(), now = new Map(); each(db.books, (x, k) => { x.id = x.id || uid(); const j = bare(x, k); if (last.get(x.id) !== j) x.m = t; now.set(x.id, j); });
+  for (const id of last.keys()) if (!now.has(id)) bury(id, t); last = now;
+}
+function bury(id, t = Date.now()) { (db.gone = db.gone || {})[id] = t; }
+rebase();
+function put() { stamp(); try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { toast('저장하지 못했습니다. 독서기록을 먼저 내보내 주세요.'); return false; } }
 let tt; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2600); }
-function show(...v) { for (const s of ['home', 'add', 'bk', 'read', 'toc', 'page', 'edit', 'out']) $(s).hidden = !v.includes(s); if (!v.includes('edit')) scrollTo(0, 0); }
+function show(...v) { for (const s of ['home', 'move', 'add', 'bk', 'read', 'toc', 'page', 'edit', 'out']) $(s).hidden = !v.includes(s); if (!v.includes('edit')) scrollTo(0, 0); }
 const span = q => !q.p1 ? '' : q.p2 && q.p2 !== q.p1 ? q.p1 + '~' + q.p2 : q.p1;
 
 /* 책꽂이 */
@@ -300,7 +362,7 @@ function detail(b) {
 }
 $('bkBack').onclick = home; $('bkRead').onclick = () => begin(one);
 $('bkDone').onclick = () => { one.done = one.done ? '' : today(); if (put()) detail(one); };
-$('bkDel').onclick = () => { const b = one; if (!confirm('"' + b.title + '"의 블럭 ' + count(b) + '개와 독서기록을 모두 지울까요?')) return; b.sessions.forEach(x => dbPurge(x.id)); dropCover(b); dropCover(b, 'spine'); db.books = db.books.filter(x => x !== b); put(); home(); };
+$('bkDel').onclick = () => { const b = one; if (!confirm('"' + b.title + '"의 블럭 ' + count(b) + '개와 독서기록을 모두 지울까요?')) return; b.sessions.forEach(x => dbPurge(x.id)); dropCover(b); dropCover(b, 'spine'); db.books = db.books.filter(x => x !== b); for (const i of b.alt || []) bury(i); put(); home(); };
 $('cvFind').onclick = () => adding(one); $('cvPick').onclick = () => $('cvFile').click();
 $('cvDel').onclick = async () => { const b = one; await dropCover(b); b.cover = ''; if (put()) detail(b); };
 $('spPick').onclick = () => $('spFile').click(); $('spDel').onclick = async () => { const b = one; await dropCover(b, 'spine'); detail(b); };
@@ -446,13 +508,14 @@ function reading() {
   $('tocBtn').textContent = book.toc && book.toc.length ? '목차 ' + book.toc.length + '줄' : '목차 등록'; $('since2').value = ses.start; $('empty').hidden = ses.quotes.length > 0; let chNow = ''; const L = $('quotes'); L.textContent = '';
   for (const [n, q] of ses.quotes.entries()) {
     const ch = chapOf(q); if (ch !== chNow) { chNow = ch; if (book.toc && book.toc.length) L.append(el('div', 'chap', ch || '장을 모르는 블럭')); }
-    const li = el('li'); li.append(el('span', 'pg', q.p1 || ''), el('div', 'blk', '블럭 ' + (n + 1)), el('div', 'serif', q.text));
+    const li = el('li'); li.append(el('span', 'pg', q.p1 || ''), tick(q, n), el('div', 'serif', q.text));
     if (q.note) li.append(el('div', 'note', q.note));
     const e = el('button', 'link', '고치기'), d = el('button', 'link', '지우기');
     e.onclick = () => edit(q, 'read');
     d.onclick = () => { if (confirm('이 구절을 지울까요?')) { ses.quotes = ses.quotes.filter(x => x !== q); put(); reading(); } };
-    li.append(e, d); L.append(li);
+    const c = el('button', 'link', '복사'); c.onclick = () => copyOut([q]); li.append(c, e, d); L.append(li);
   }
+  copyBar();
 }
 $('since2').onchange = () => { const v = $('since2').value; if (!v) { $('since2').value = ses.start; return; } ses.start = v; if (put()) toast('독서 시작일을 바꿨습니다.'); };
 $('toHome').onclick = home; $('toRead').onclick = reading; $('choose').onclick = () => view(si);
@@ -527,10 +590,10 @@ async function tocRow(f, l) {
 let idb = null;
 const store = m => (idb || (idb = new Promise((ok, no) => { const r = indexedDB.open('reading-shots', 1); r.onupgradeneeded = () => r.result.createObjectStore('shots', {keyPath: 'id'}).createIndex('ses', 'ses'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }))).then(d => d.transaction('shots', m).objectStore('shots'));
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const dbPut = s => store('readwrite').then(o => req(o.put(s))).catch(e => { console.error(e); toast('사진을 보관하지 못했습니다. 앱을 닫기 전에 구간을 골라 주세요.'); });
+const dbPut = (s, keep) => store('readwrite').then(o => req(o.put(Object.assign(s, {m: keep ? s.m || 1 : Date.now()})))).catch(e => { console.error(e); toast('사진을 보관하지 못했습니다. 앱을 닫기 전에 구간을 골라 주세요.'); });
 const dbDel = id => store('readwrite').then(o => req(o.delete(id))).catch(console.error);
 const dbAll = id => store('readonly').then(o => req(o.index('ses').getAll(id))).then(a => a.sort((x, y) => x.at - y.at).map(x => x.state === 'busy' ? {...x, state: 'wait'} : x)).catch(e => { console.error(e); return []; });
-async function dbPurge(id) { for (const s of await dbAll(id)) await dbDel(s.id); }
+async function dbPurge(id) { for (const s of await dbAll(id)) { bury(s.id); await dbDel(s.id); } put(); }
 
 /* 연달아 찍기 */
 let stream = null;
@@ -642,19 +705,21 @@ $('prev').onclick = () => view(si - 1); $('nextShot').onclick = () => view(si + 
 $('bigBtn').onclick = () => { $('bigBtn').textContent = $('stage').classList.toggle('big') ? '한눈에 보기' : '크게 보기'; };
 function setNo(s, v) { s.no = v; for (const q of ses.quotes) if (q.a) { if (q.a[0] === s.id) q.p1 = v; if (q.b[0] === s.id) q.p2 = q.b[0] === q.a[0] ? '' : v; } put(); }
 $('no').oninput = () => { const s = shots[si]; s.typed = true; setNo(s, $('no').value.trim()); dbPut(s); };
-$('dropShot').onclick = () => { if (!confirm('이 사진을 지울까요? 저장한 구절은 남습니다.')) return; const s = shots[si]; if (pend && pend[0] === s.id) pend = null; cur = null; loosen(s); shots.splice(si, 1); dbDel(s.id); view(si); };
+$('dropShot').onclick = () => { if (!confirm('이 사진을 지울까요? 저장한 구절은 남습니다.')) return; const s = shots[si]; if (pend && pend[0] === s.id) pend = null; cur = null; loosen(s); shots.splice(si, 1); bury(s.id); put(); dbDel(s.id); view(si); };
 function loosen(s) { for (const q of ses.quotes) if (q.a && (q.a[0] === s.id || q.b[0] === s.id)) { delete q.a; delete q.b; delete q.tokens; } put(); }
 function ui() {
   const s = shots[si]; if (!s || $('page').hidden) return; const left = shots.filter(x => x.state === 'wait' || x.state === 'busy').length, a = cur ? cur.a : pend;
   $('where').textContent = (si + 1) + ' / ' + shots.length; $('prev').disabled = !si; $('nextShot').disabled = si === shots.length - 1; if (document.activeElement !== $('no')) $('no').value = s.no;
   $('cropBtn').textContent = s.crop ? '자르기 취소' : '읽을 곳만 자르기';
-  $('guide').textContent = s.state === 'wait' || s.state === 'busy' ? '글자를 읽는 중입니다. 남은 사진 ' + left + '장' : s.state === 'fail' ? '글자를 읽지 못했습니다. 인터넷 연결을 확인하고 사진을 누르면 다시 읽습니다.' : !s.words.length ? '글자를 찾지 못했습니다. 밝은 곳에서 다시 찍어 주세요.' : cur ? '블럭 ' + (ses.quotes.indexOf(cur) + 1) + ' 저장' + (chapOf(cur) ? ': ' + chapOf(cur) : '했습니다. 다음 출발 단어를 누르세요.') : pend ? '도착 단어를 누르세요. 다음 쪽으로 이어지면 사진을 넘기세요.' : '블럭 ' + (ses.quotes.length + 1) + '의 출발 단어를 누르세요.';
+  $('guide').textContent = s.state === 'wait' || s.state === 'busy' ? '글자를 읽는 중입니다. 남은 사진 ' + left + '장' : s.state === 'fail' ? '글자를 읽지 못했습니다. 인터넷 연결을 확인하고 사진을 누르면 다시 읽습니다.' : !s.words.length ? '글자를 찾지 못했습니다. 밝은 곳에서 다시 찍어 주세요.' : cur ? '블럭 ' + (ses.quotes.indexOf(cur) + 1) + ' 저장' + (chapOf(cur) ? ': ' + chapOf(cur) : '했습니다. 다음 출발 단어를 누르세요.') : pend ? '도착 단어를 누르세요. 다음 쪽으로 이어지면 사진을 넘기세요.' : '블럭 ' + (ses.quotes.length + 1) + '의 출발 단어를 누르세요.' + (matchMedia('(hover:hover) and (pointer:fine)').matches ? ' 마우스로 끌어도 됩니다.' : '');
   $('stops').hidden = !a; $('stopB').hidden = !cur; $('active').hidden = !cur; $('reset').hidden = !pend;
   for (const b of document.querySelectorAll('[data-m]')) b.disabled = !!(cur && cur.manual);
   if (cur) { if (document.activeElement !== $('note')) $('note').value = cur.note || ''; preview(); }
   const S = $('chapSel'); S.hidden = !cur || !(book.toc && book.toc.length);
   if (!S.hidden && document.activeElement !== S) { const a = chapOf({...cur, ch: ''}); S.textContent = ''; S.append(new Option(a ? '쪽 번호로 찾은 장: ' + a : '장 고르기', '')); for (const n of tocNames()) S.append(new Option(n, n)); S.value = cur.ch || ''; }
-  chips(); paint();
+  chips(); paint(); const L = $('blist'); L.textContent = '';
+  ses.quotes.forEach((q, i) => { const li = el('li', q === cur ? 'on' : ''), c = el('input'), b = el('button'); c.type = 'checkbox'; c.checked = !off.has(q.id); c.setAttribute('aria-label', '블럭 ' + (i + 1) + ' 복사'); c.onchange = () => { mark1(q, c.checked); }; b.append(el('b', '', '블럭 ' + (i + 1) + (span(q) ? ' (' + span(q) + '쪽)' : '')), el('span', '', q.text)); b.onclick = () => jump(q); li.append(c, b); L.append(li); });
+  copyBar();
 }
 $('chapSel').onchange = () => { if (cur) { cur.ch = $('chapSel').value; put(); ui(); } };
 /* 모든 쪽의 블럭을 한 줄에 모은다. 누르면 그 쪽 그 자리로 간다 */
@@ -673,6 +738,7 @@ function paint(rect) {
   const band = (a, b, c) => { g.fillStyle = c; s.words.forEach((w, i) => { if (me(i) < a || me(i) > b || (w.meta && me(i) !== a && me(i) !== b)) return; g.fillRect(w.b.x0 - 3, w.b.y0 - 5, w.b.x1 - w.b.x0 + 6, w.b.y1 - w.b.y0 + 10); }); };
   for (const q of ses.quotes) if (placed(q)) band(pos(q.a), pos(q.b), q === cur ? 'rgba(194,63,53,.26)' : 'rgba(173,166,155,.4)');
   const dot = (r, end) => { if (r[0] !== s.id) return; const b = word(r).b; g.beginPath(); g.arc(end ? b.x1 + 4 : b.x0 - 4, end ? b.y1 + 4 : b.y0 - 4, 7 * n, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3.5 * n; g.strokeStyle = end ? '#4c4544' : '#c23f35'; g.stroke(); };
+  if (drag && drag.i !== drag.j) band(me(Math.min(drag.i, drag.j)), me(Math.max(drag.i, drag.j)), 'rgba(194,63,53,.26)');
   if (pend) { band(pos(pend), pos(pend), 'rgba(194,63,53,.26)'); dot(pend); } if (cur) dot(cur.b, true);
   ses.quotes.forEach((q, i) => { if (!placed(q) || ix(q.a[0]) > si || ix(q.b[0]) < si) return; const w = q.a[0] === s.id ? word(q.a) : s.words.find(w => !w.meta); if (!w) return;
     const x = Math.max(11 * n, w.b.x0 - 5 * n), y = Math.max(11 * n, w.b.y0 - 5 * n); g.beginPath(); g.arc(x, y, 10 * n, 0, 7); g.fillStyle = q === cur ? '#c23f35' : '#4c4544'; g.fill(); g.lineWidth = 1.5 * n; g.strokeStyle = '#fff'; g.stroke();
@@ -680,17 +746,19 @@ function paint(rect) {
   const r = rect || s.crop; if (r) { g.strokeStyle = '#c23f35'; g.lineWidth = 2.5 * n; g.strokeRect(r.x, r.y, r.w, r.h); }
 }
 const at = e => { const r = $('over').getBoundingClientRect(), s = shots[si]; return [(e.clientX - r.left) * s.w / r.width, (e.clientY - r.top) * s.h / r.height]; };
-let skip = false;
+let skip = false, drag = null;
+const near = e => { const [x, y] = at(e); let i = 0, best = 1e9; shots[si].words.forEach((w, k) => { const dx = Math.max(w.b.x0 - x, 0, x - w.b.x1), dy = Math.max(w.b.y0 - y, 0, y - w.b.y1), d = dx + 2.5 * dy; if (d < best) { best = d; i = k; } }); return i; };
 $('over').onclick = e => {
   const s = shots[si]; if (skip || $('stage').classList.contains('crop')) return; if (s.state === 'fail') { s.state = 'wait'; ui(); return run(); } if (s.state !== 'ok' || !s.words.length) return;
-  const [x, y] = at(e); let i = 0, best = 1e9;
-  s.words.forEach((w, k) => { const dx = Math.max(w.b.x0 - x, 0, x - w.b.x1), dy = Math.max(w.b.y0 - y, 0, y - w.b.y1), d = dx + 2.5 * dy; if (d < best) { best = d; i = k; } });
-  const r = [s.id, i], P = pos(r);
+  const r = [s.id, near(e)], P = pos(r);
   if (!pend) { const q = ses.quotes.find(q => placed(q) && q !== cur && P >= pos(q.a) && P <= pos(q.b)); if (q) cur = q; else { cur = null; pend = r; } return ui(); }
   if (P < pos(pend)) { pend = r; return ui(); }
   if (shots.slice(ix(pend[0]), si).some(z => z.state === 'wait' || z.state === 'busy')) return toast('앞 사진의 글자를 아직 읽는 중입니다. 잠시 뒤 다시 눌러 주세요.');
-  const q = {id: uid(), at: new Date().toISOString(), a: pend, b: r, note: ''}; pend = null; fill(q); ses.quotes.push(q); order(); if (book.toc && book.toc.length && !book.toc.some(x => x.p)) { const k = ses.quotes.indexOf(q); q.ch = k ? ses.quotes[k - 1].ch || '' : ''; } cur = q; put(); ui();
+  addQuote(pend, r);
 };
+function addQuote(a, b) {
+  const q = {id: uid(), at: new Date().toISOString(), a, b, note: ''}; pend = null; fill(q); ses.quotes.push(q); order(); if (book.toc && book.toc.length && !book.toc.some(x => x.p)) { const k = ses.quotes.indexOf(q); q.ch = k ? ses.quotes[k - 1].ch || '' : ''; } cur = q; put(); ui();
+}
 function fill(q) { q.tokens = pick(q.a, q.b); q.text = join(q.tokens); q.p1 = shots[ix(q.a[0])].no; q.p2 = q.a[0] === q.b[0] ? '' : shots[ix(q.b[0])].no; }
 /* 누른 차례가 아니라 책의 차례로 놓는다 */
 function order() { const L = ses.quotes.filter(placed).sort((x, y) => pos(x.a) - pos(y.a)); let k = 0; ses.quotes = ses.quotes.map(q => placed(q) ? L[k++] : q); }
@@ -707,11 +775,11 @@ $('fix').onclick = () => edit(cur, 'page');
 let cr = null;
 $('cropBtn').onclick = () => { const s = shots[si]; if (s.state === 'busy') return toast('글자를 다 읽은 뒤에 잘라 주세요.'); if (s.crop) return recrop(s, null); $('stage').classList.add('crop'); $('guide').textContent = '읽을 곳을 손가락으로 끌어 네모로 감싸세요.'; };
 function recrop(s, r) { if (pend && pend[0] === s.id) pend = null; cur = null; loosen(s); s.crop = r; s.words = []; s.state = 'wait'; ui(); run(); }
-$('over').onpointerdown = e => { if (!$('stage').classList.contains('crop')) return; cr = at(e); $('over').setPointerCapture(e.pointerId); };
+$('over').onpointerdown = e => { if (!$('stage').classList.contains('crop')) { const s = shots[si]; if (e.pointerType === 'mouse' && e.button === 0 && !pend && s.state === 'ok' && s.words.length) { drag = {id: s.id, i: near(e), j: -1}; drag.j = drag.i; $('over').setPointerCapture(e.pointerId); } return; } cr = at(e); $('over').setPointerCapture(e.pointerId); };
 const box = e => { const [x, y] = at(e), s = shots[si], C = (v, m) => Math.round(Math.min(m, Math.max(0, v))), x0 = C(Math.min(x, cr[0]), s.w), y0 = C(Math.min(y, cr[1]), s.h); return {x: x0, y: y0, w: C(Math.max(x, cr[0]), s.w) - x0, h: C(Math.max(y, cr[1]), s.h) - y0}; };
-$('over').onpointermove = e => { if (cr) paint(box(e)); };
-$('over').onpointercancel = () => { cr = null; };
-$('over').onpointerup = e => { if (!cr) return; const r = box(e); cr = null; $('stage').classList.remove('crop'); skip = true; setTimeout(() => skip = false, 60); if (r.w < 80 || r.h < 40) { ui(); return toast('너무 작습니다. 다시 잘라 주세요.'); } recrop(shots[si], r); };
+$('over').onpointermove = e => { if (cr) return paint(box(e)); if (drag && drag.id === shots[si].id) { const j = near(e); if (j !== drag.j) { drag.j = j; paint(); } } };
+$('over').onpointercancel = () => { cr = null; if (drag) { drag = null; paint(); } };
+$('over').onpointerup = e => { if (drag) { const {id, i, j} = drag; drag = null; if (i !== j && id === shots[si].id) { skip = true; setTimeout(() => skip = false, 60); addQuote([id, Math.min(i, j)], [id, Math.max(i, j)]); } return; } if (!cr) return; const r = box(e); cr = null; $('stage').classList.remove('crop'); skip = true; setTimeout(() => skip = false, 60); if (r.w < 80 || r.h < 40) { ui(); return toast('너무 작습니다. 다시 잘라 주세요.'); } recrop(shots[si], r); };
 
 /* 줄이 바뀐 자리: 조사나 어미로 끝나면 띄우고 아니면 붙인다 */
 function gapOf(w) {
@@ -742,6 +810,31 @@ $('save').onclick = () => {
   if (put()) back();
 };
 
+/* 복사: 옵시디언에는 마크다운 글로, 블로그에는 인용 서식이 있는 글로 넣는다 */
+const off = new Set(), chosen = () => ses.quotes.filter(q => !off.has(q.id)), fmt = () => db.fmt || 'md';
+function mark1(q, on) { if (on) off.delete(q.id); else off.add(q.id); copyBar(); }
+function tick(q, n) { const l = el('label', 'pickq'), c = el('input'); c.type = 'checkbox'; c.checked = !off.has(q.id); c.onchange = () => mark1(q, c.checked); l.append(c, '블럭 ' + (n + 1)); return l; }
+function copyBar() { const n = chosen().length; for (const b of document.querySelectorAll('[data-copy]')) { b.textContent = '블럭 ' + n + '개 복사'; b.disabled = !n; b.parentNode.hidden = !ses.quotes.length; } for (const f of document.querySelectorAll('[data-fmt]')) f.value = fmt(); }
+const from = q => '(' + ['『' + book.title + '』', span(q) && span(q) + '쪽'].filter(Boolean).join(', ') + ')', esc = t => t.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), para = t => t.split(NL).map(l => '<p>' + (esc(l) || '<br>') + '</p>').join('');
+function clip(Q, f) {
+  if (f === 'text') return {text: Q.map(q => q.text).join(NL + NL)};
+  if (f === 'md') return {text: Q.map(q => [...q.text.split(NL).map(l => ('> ' + l).trimEnd()), '>', '> ' + from(q), ...(q.note ? ['', q.note] : [])].join(NL)).join(NL + NL) + NL};
+  return {text: Q.map(q => '“' + q.text + '”' + NL + from(q) + (q.note ? NL + NL + q.note : '')).join(NL + NL), html: Q.map(q => '<blockquote>' + para(q.text) + '<p>' + esc(from(q)) + '</p></blockquote>' + (q.note ? para(q.note) : '<p><br></p>')).join('')};
+}
+async function copyIt(c, done) {
+  try { if (c.html && window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({'text/plain': new Blob([c.text], {type: 'text/plain'}), 'text/html': new Blob([c.html], {type: 'text/html'})})]); else await navigator.clipboard.writeText(c.text); toast(done); }
+  catch (e) { console.warn(e); toast('복사하지 못했습니다. 화면을 한 번 누른 뒤 다시 해 주세요.'); }
+}
+const copyOut = Q => copyIt(clip(Q, fmt()), '블럭 ' + Q.length + '개를 복사했습니다. 붙여넣으세요.');
+for (const b of document.querySelectorAll('[data-copy]')) b.onclick = () => copyOut(chosen());
+for (const f of document.querySelectorAll('[data-fmt]')) f.onchange = () => { db.fmt = f.value; put(); copyBar(); };
+$('copyOne').onclick = () => copyOut([cur]);
+/* Ctrl+C: 글자를 따로 골라 두지 않았으면 체크한 블럭을 복사한다 */
+document.addEventListener('copy', e => {
+  if (!ses || ($('read').hidden && $('page').hidden) || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox' || String(getSelection())) return; const Q = chosen(); if (!Q.length) return;
+  const c = clip(Q, fmt()); e.preventDefault(); e.clipboardData.setData('text/plain', c.text); if (c.html) e.clipboardData.setData('text/html', c.html); toast('블럭 ' + Q.length + '개를 복사했습니다. 붙여넣으세요.');
+});
+
 /* 독서기록 */
 function markdown() {
   const n = ses.quotes.flatMap(q => [q.p1, q.p2]).map(Number).filter(x => x > 0), lo = Math.min(...n), hi = Math.max(...n);
@@ -758,9 +851,81 @@ $('finish').onclick = $('finish2').onclick = () => { if (!ses.quotes.length) ret
 $('outBack').onclick = home;
 const file = () => new File([markdown()], fname() + '.md', {type: 'text/markdown'});
 $('down').onclick = () => { const a = el('a'); a.href = URL.createObjectURL(file()); a.download = fname() + '.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('copyBlog').onclick = () => { const c = clip(ses.quotes, 'blog'), h = '『' + book.title + '』' + (book.author ? ', ' + book.author : ''); copyIt({text: h + NL + NL + c.text, html: '<h2>' + esc(h) + '</h2>' + c.html}, '블로그용으로 복사했습니다. 붙여넣으세요.'); };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(markdown()); toast('복사했습니다.'); } catch (e) { getSelection().selectAllChildren($('md')); toast(document.execCommand('copy') ? '복사했습니다.' : '글을 길게 눌러 복사해 주세요.'); } };
 $('share').onclick = async () => { const f = file(); try { if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f]}); else if (navigator.share) await navigator.share({title: book.title, text: markdown()}); else $('copy').click(); } catch (e) { if (e.name !== 'AbortError') toast('공유하지 못했습니다. 복사를 써 주세요.'); } };
 $('obs').onclick = () => { location.href = 'obsidian://new?name=' + encodeURIComponent(fname()) + '&content=' + encodeURIComponent(markdown()); };
+/* 옮기기: 앞 16글자에 표시와 머리말 길이, 다음에 머리말(JSON), 그 뒤에 사진들이 차례로 온다 */
+let pack = null, packNo = 0;
+const size = n => n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + 'KB' : (n / 1e6).toFixed(1) + 'MB';
+async function packUp() {
+  const me = ++packNo, all = await store('readonly').then(o => req(o.getAll())), S = new Set(db.books.flatMap(b => b.sessions.map(s => s.id))), ids = new Set(db.books.map(b => b.id)), pics = $('mvPhotos').checked;
+  const F = all.filter(x => x.blob && (x.ses === 'covers' ? ids.has(x.book) : pics && S.has(x.ses)));
+  const head = new TextEncoder().encode(JSON.stringify({app: 'hangujeol', v: 1, at: Date.now(), books: db.books, gone: db.gone || {}, files: F.map(({blob, ...x}) => ({...x, state: x.state === 'busy' ? 'wait' : x.state, size: blob.size, type: blob.type}))}));
+  const f = new File(['HGJ1' + String(head.length).padStart(12, '0'), head, ...F.map(x => x.blob)], '한구절_기록_' + today().replace(/-/g, '') + '.hgj', {type: 'application/octet-stream'}); if (me !== packNo) return;
+  pack = f; $('mvInfo').textContent = '책 ' + db.books.length + '권, 구절 ' + db.books.reduce((a, b) => a + count(b), 0) + '개, 사진 ' + F.filter(x => x.ses !== 'covers').length + '장, 파일 크기 ' + size(f.size);
+  let can = false; try { can = !!(navigator.canShare && navigator.canShare({files: [f]})); } catch (e) {} $('mvShare').hidden = !can; $('mvSave').disabled = false;
+}
+function moving() { show('move'); pack = null; $('mvDone').textContent = ''; $('mvSave').disabled = true; $('mvShare').hidden = true; $('mvInfo').textContent = '파일을 만드는 중입니다.'; packUp().catch(e => { console.error(e); $('mvInfo').textContent = '파일을 만들지 못했습니다.'; }); }
+$('moveBtn').onclick = moving; $('mvBack').onclick = home; $('mvPhotos').onchange = moving; $('mvPick').onclick = () => $('mvFile').click();
+$('mvSave').onclick = () => { if (!pack) return; const a = el('a'); a.href = URL.createObjectURL(pack); a.download = pack.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+$('mvShare').onclick = async () => { try { await navigator.share({files: [pack]}); } catch (e) { if (e.name !== 'AbortError') toast('공유하지 못했습니다. "파일로 저장"을 써 주세요.'); } };
+async function unpack(f) {
+  const h = await f.slice(0, 16).text(); if (!/^HGJ1[0-9]{12}$/.test(h)) throw new Error('한구절 파일이 아님');
+  let at = 16 + +h.slice(4); const D = JSON.parse(await f.slice(16, at).text()); if (D.app !== 'hangujeol' || D.v !== 1 || !Array.isArray(D.books) || !Array.isArray(D.files)) throw new Error('모르는 모양');
+  for (const x of D.files) { if (at + x.size > f.size) throw new Error('파일이 잘림'); x.blob = f.slice(at, at + x.size, x.type); at += x.size; }
+  for (const b of D.books) { if (!b.id || typeof b.title !== 'string' || !Array.isArray(b.sessions) || !b.sessions.every(s => s.id && Array.isArray(s.quotes))) throw new Error('모르는 모양'); if (b.cover && !/^https:/.test(b.cover)) b.cover = ''; }
+  return D;
+}
+/* 같은 것은 나중에 고친 쪽을, 한쪽에만 있는 것은 그대로 남긴다. 지운 뒤에 고친 것은 되살린다 */
+function merge(D) {
+  const gone = db.gone = {...(db.gone || {})}, same = {}; for (const id in D.gone || {}) gone[id] = Math.max(gone[id] || 0, D.gone[id]);
+  const join = (A, B, k) => {
+    const kid = k === 'sessions' ? 'quotes' : '';
+    for (const y of B) {
+      const kin = a => (a.alt || []).includes(y.id) || (y.alt || []).includes(a.id), x = A.find(a => a.id === y.id) || (k === 'sessions' && A.find(kin)) || (k === 'sessions' && A.find(a => a.title === y.title && (a.author || '') === (y.author || ''))); if (!x) { A.push(y); if (k) y[k] = join([], y[k], kid); continue; }
+      if (x.id !== y.id) same[y.id] = x.id; const id = x.id, alt = [...new Set([...(x.alt || []), ...(y.alt || []), y.id])].filter(i => i !== id).sort(), K = k && join(x[k], y[k], kid); if ((y.m || 1) > (x.m || 1)) { for (const n in x) delete x[n]; Object.assign(x, y, {id}); } if (alt.length) x.alt = alt; if (k) x[k] = K;
+    }
+    return A;
+  };
+  /* 지웠는지는 구절마다 따로 본다. 묶음은 남은 것이 하나도 없을 때만 지운다 */
+  const prune = (A, k) => A.filter(x => { if (k) x[k] = prune(x[k], k === 'sessions' ? 'quotes' : ''); return !(gone[x.id] >= (x.m || 1)) || (k && x[k].length > 0); });
+  join(db.books, D.books, 'sessions');
+  for (const b of db.books) { const top = new Map(); for (const s of b.sessions) for (const q of s.quotes) if (!top.has(q.id) || (q.m || 1) > (top.get(q.id).m || 1)) top.set(q.id, q); for (const s of b.sessions) s.quotes = s.quotes.filter(q => top.get(q.id) === q); }
+  db.books = prune(db.books, 'sessions'); rebase(); return same;
+}
+async function bring(f) {
+  const say = t => { $('mvDone').textContent = t; }; say('가져오는 중입니다.');
+  try {
+    const D = await unpack(f), n0 = db.books.length, q0 = db.books.reduce((a, b) => a + count(b), 0), old = JSON.stringify(db), same = merge(D); let n = 0;
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { db = JSON.parse(old); rebase(); return say('이 기기에 저장할 자리가 모자라 가져오지 못했습니다. 기록은 그대로입니다.'); }
+    const S = new Set(db.books.flatMap(b => b.sessions.map(s => s.id))), ids = new Set(db.books.map(b => b.id)), mine = new Map((await store('readonly').then(o => req(o.getAll()))).map(x => [x.id, x.m || 1]));
+    for (const {size: _, type, ...x} of D.files) {
+      if (x.ses === 'covers') { if (same[x.book]) { x.book = same[x.book]; x.id = (x.kind || 'cover') + '-' + x.book; } if (!ids.has(x.book)) continue; } else if (!S.has(x.ses)) continue;
+      if ((mine.get(x.id) || 0) >= (x.m || 1) || (db.gone[x.id] || 0) >= (x.m || 1)) continue; x.blob = new Blob([await x.blob.arrayBuffer()], {type}); await dbPut(x, true); if (x.ses !== 'covers') n++; else if (bag(x.kind)[x.book]) { URL.revokeObjectURL(bag(x.kind)[x.book]); delete bag(x.kind)[x.book]; }
+    }
+    /* 두 기기에서 따로 시작한 같은 책의 독서는 하나로 모은다 */
+    for (const b of db.books) { const [a, ...R] = b.sessions.filter(s => !s.end).sort((x, y) => x.id < y.id ? -1 : 1); for (const r of R) { a.quotes.push(...r.quotes); if (r.start < a.start) a.start = r.start; for (const x of await dbAll(r.id)) { x.ses = a.id; await dbPut(x); } b.sessions = b.sessions.filter(s => s !== r); } }
+    /* 모두 쪽 번호가 있으면 책의 차례로 놓는다 */
+    for (const b of db.books) for (const s of b.sessions) if (s.quotes.every(q => +q.p1 > 0)) s.quotes.sort((x, y) => x.p1 - y.p1);
+    put(); await loadCovers(); await packUp(); const q1 = db.books.reduce((a, b) => a + count(b), 0); say('가져왔습니다. 책 ' + n0 + '권에서 ' + db.books.length + '권, 구절 ' + q0 + '개에서 ' + q1 + '개가 됐고 사진 ' + n + '장을 받았습니다.');
+  } catch (e) { console.error(e); say('가져오지 못했습니다. 한구절에서 내보낸 파일(.hgj)인지 확인해 주세요.'); }
+}
+$('mvFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bring(f); };
+
+/* 컴퓨터: 끌어다 놓기, 붙여넣기, 화살표 키 */
+function feed(id, F) { const d = new DataTransfer(); for (const f of F) d.items.add(f); $(id).files = d.files; $(id).dispatchEvent(new Event('change')); }
+function take(F) {
+  const h = F.find(f => /[.]hgj$/i.test(f.name)); if (h) { if ($('home').hidden && $('move').hidden) { toast('책꽂이에서 놓아 주세요.'); return true; } if ($('move').hidden) moving(); bring(h); return true; }
+  const P = F.filter(f => f.type.startsWith('image/')); if (!P.length) return false; const to = !$('read').hidden || !$('page').hidden ? 'lib' : !$('toc').hidden ? 'tocLibF' : !$('add').hidden ? 'scanLib' : !$('bk').hidden ? 'cvFile' : '';
+  if (!to) { toast('책을 연 뒤에 사진을 놓아 주세요.'); return true; } feed(to, to === 'scanLib' || to === 'cvFile' ? P.slice(0, 1) : P); return true;
+}
+const hasFile = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+document.addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); document.body.classList.add('drop'); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+document.addEventListener('drop', e => { document.body.classList.remove('drop'); if (!hasFile(e)) return; e.preventDefault(); if (!take([...e.dataTransfer.files])) toast('사진이나 한구절 파일을 놓아 주세요.'); });
+document.addEventListener('paste', e => { const F = [...(e.clipboardData ? e.clipboardData.files : [])]; if (F.length && take(F)) e.preventDefault(); });
+document.addEventListener('keydown', e => { if ($('page').hidden || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d && shots[si + d]) { e.preventDefault(); view(si + d); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 home(); loadCovers();
 </script>
