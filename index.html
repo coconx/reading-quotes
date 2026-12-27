@@ -171,6 +171,7 @@ body.drop::after{content:"여기에 놓으세요";position:fixed;inset:12px;z-in
     <a class="btn" id="syMake" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=hangujeol&description=%ED%95%9C%EA%B5%AC%EC%A0%88%20%EC%95%B1%EC%9D%B4%20%EB%91%90%20%EA%B8%B0%EA%B8%B0%EB%A5%BC%20%EB%A7%9E%EC%B6%9C%20%EB%95%8C%20%EC%94%81%EB%8B%88%EB%8B%A4&expires_in=366&contents=write">2. 열쇠 만들기</a>
     <label for="syKey">열쇠</label><input id="syKey" type="password" autocomplete="off" placeholder="github_pat_로 시작합니다">
     <div class="row"><button class="dark grow" id="syOn">연결</button></div>
+    <div id="syPick" hidden><h2>보관할 저장소 고르기</h2><p class="dim">이 열쇠로 열리는 비공개 저장소입니다. 찾는 저장소가 없으면 열쇠 설정의 Repository access에서 더해 주세요.</p><div id="syList"></div></div>
     <p id="syMsg" role="status"></p>
   </div>
   <div class="card" id="syCon" hidden>
@@ -943,8 +944,8 @@ let cfg = load(SK, null), known = load(SS, {}), dirty = true, syncing = false, l
 function both() { return cfg ? ' 연결된 다른 기기에서도 지워집니다.' : ''; }
 function touch() { dirty = true; if (cfg) { clearTimeout(later); later = setTimeout(sync, 4000); } }
 function status(t) { note = t; $('syState').textContent = t; $('syncLine').textContent = t; $('syncLine').hidden = !cfg; }
-async function hub(path, body, method, raw) {
-  const r = await fetch('https://api.github.com' + path, {method: method || (body ? 'POST' : 'GET'), cache: 'no-store', headers: {Authorization: 'Bearer ' + cfg.t, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
+async function hub(path, body, method, raw, t = cfg.t) {
+  const r = await fetch('https://api.github.com' + path, {method: method || (body ? 'POST' : 'GET'), cache: 'no-store', headers: {Authorization: 'Bearer ' + t, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
   if (!r.ok) { const e = new Error('GitHub 답 ' + r.status); e.code = r.status; e.wait = +r.headers.get('retry-after') || 0; throw e; } return raw ? r.blob() : r.json();
 }
 const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
@@ -1008,19 +1009,31 @@ async function refresh() {
   scrollTo(0, y);
 }
 async function loadPics() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); }
-function syShow() { $('syOff').hidden = !!cfg; $('syCon').hidden = !cfg; $('syQr').hidden = true; $('syPic').textContent = ''; $('syMsg').textContent = ''; $('syncLine').hidden = !cfg; }
+function syShow() { $('syOff').hidden = !!cfg; $('syCon').hidden = !cfg; $('syQr').hidden = true; $('syPic').textContent = ''; $('syMsg').textContent = ''; $('syPick').hidden = true; $('syncLine').hidden = !cfg; }
 async function link(t, r) {
-  const say = x => { $('syMsg').textContent = x; }; say('연결하는 중입니다.'); cfg = {t, r: r || '', b: 'main'}; let step = 0, repo = r || '';
+  const say = x => { $('syMsg').textContent = x; }; say('연결하는 중입니다.'); /* 확인이 끝나기 전에는 cfg에 넣지 않아 아무것도 올라가지 않는다 */
+  const c = {t, r: r || '', b: 'main'}, ask = (p, b, m) => hub(p, b, m, false, t); let step = 0, repo = r || '';
   try {
-    if (!r) cfg.r = (await hub('/user')).login + '/hangujeol-data'; repo = cfg.r; step = 1; const R = await hub('/repos/' + cfg.r); step = 2;
-    if (!R.private) { cfg = null; return say('이 저장소는 공개돼 있어 연결하지 않았습니다. 비공개로 바꾼 뒤 다시 연결해 주세요.'); }
-    cfg.b = R.default_branch || 'main';
+    if (!r) c.r = (await ask('/user')).login + '/hangujeol-data'; repo = c.r; step = 1; const R = await ask('/repos/' + c.r); step = 2;
+    if (!R.private) { return say('이 저장소는 공개돼 있어 연결하지 않았습니다. 비공개로 바꾼 뒤 다시 연결해 주세요.'); }
+    c.b = R.default_branch || 'main';
+    let F = []; try { F = (await ask('/repos/' + c.r + '/contents')).map(x => x.name); } catch (e) { if (e.code !== 404 && e.code !== 409) throw e; }
+    if (!F.includes('books.json') && F.some(x => x !== 'README.md') && !confirm(c.r + ' 저장소에는 다른 파일이 있습니다. 여기에 한구절의 books.json 파일과 p 폴더를 더할까요?')) return say('연결하지 않았습니다.');
     /* 막 만든 빈 저장소에는 첫 파일을 하나 넣는다 */
-    try { await hub('/repos/' + cfg.r + '/git/ref/heads/' + cfg.b); } catch (e) { if (e.code !== 409 && e.code !== 404) throw e; await hub('/repos/' + cfg.r + '/contents/README.md', {message: '한구절 보관함', content: btoa('hangujeol')}, 'PUT'); }
-    known = {}; if (!keep(SK, cfg)) { cfg = null; return say('이 기기에 열쇠를 저장하지 못했습니다.'); } keep(SS, known); $('syKey').value = ''; dirty = true; stopAt = 0; syShow(); toast('연결했습니다.'); sync();
-  } catch (e) { cfg = null; console.warn(e); say(e.code === 401 ? '열쇠가 맞지 않습니다. 다시 복사해 붙여 주세요.' : (e.code === 404 || e.code === 403) && step === 2 ? '저장소는 찾았지만 쓸 권한이 없습니다. 열쇠 설정의 Permissions에서 Contents를 Read and write로 바꿔 주세요. (' + e.code + ')' : (e.code === 404 || e.code === 403) && step === 1 ? '이 열쇠로는 ' + repo + ' 저장소가 보이지 않습니다. 열쇠 설정의 Repository access에서 이 저장소를 골라 주세요. (' + e.code + ')' : e.code ? 'GitHub가 연결을 받지 않았습니다. (' + e.code + ')' : 'GitHub에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
+    try { await ask('/repos/' + c.r + '/git/ref/heads/' + c.b); } catch (e) { if (e.code !== 409 && e.code !== 404) throw e; await ask('/repos/' + c.r + '/contents/README.md', {message: '한구절 보관함', content: btoa('hangujeol')}, 'PUT'); }
+    if (!keep(SK, c)) { return say('이 기기에 열쇠를 저장하지 못했습니다.'); } cfg = c; known = {}; keep(SS, known); $('syKey').value = ''; dirty = true; stopAt = 0; syShow(); toast('연결했습니다.'); sync();
+  } catch (e) { console.warn(e); say(e.code === 401 ? '열쇠가 맞지 않습니다. 다시 복사해 붙여 주세요.' : (e.code === 404 || e.code === 403) && step === 2 ? '저장소는 찾았지만 쓸 권한이 없습니다. 열쇠 설정의 Permissions에서 Contents를 Read and write로 바꿔 주세요. (' + e.code + ')' : (e.code === 404 || e.code === 403) && step === 1 ? '이 열쇠로는 ' + repo + ' 저장소가 보이지 않습니다. 열쇠 설정의 Repository access에서 이 저장소를 골라 주세요. (' + e.code + ')' : e.code ? 'GitHub가 연결을 받지 않았습니다. (' + e.code + ')' : 'GitHub에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
 }
-$('syOn').onclick = () => { const t = $('syKey').value.trim(); if (!t) return $('syKey').focus(); link(t); };
+$('syOn').onclick = () => { const t = $('syKey').value.trim(); if (!t) return $('syKey').focus(); choose(t); };
+/* 열쇠로 열리는 비공개 저장소를 보여 준다. hangujeol-data 하나뿐이면 바로 잇는다 */
+async function choose(t) {
+  $('syPick').hidden = true; $('syMsg').textContent = '저장소를 찾는 중입니다.'; let L = [];
+  try { L = (await hub('/user/repos?per_page=100&affiliation=owner&sort=updated', null, 'GET', false, t)).filter(x => x.private); } catch (e) { console.warn(e); }
+  if (!L.length || (L.length === 1 && L[0].name === 'hangujeol-data')) return link(t, L.length ? L[0].full_name : '');
+  $('syMsg').textContent = ''; $('syList').textContent = '';
+  for (const x of L.sort((a, b) => (b.name === 'hangujeol-data') - (a.name === 'hangujeol-data'))) { const w = el('div', 'row'), b = el('button', 'grow', x.name); b.onclick = () => link(t, x.full_name); w.append(b); $('syList').append(w); }
+  $('syPick').hidden = false;
+}
 $('syNow').onclick = () => { dirty = true; stopAt = 0; sync(); };
 $('syOut').onclick = () => { if (!confirm('이 기기의 연결을 끊을까요? 이 기기의 기록과 GitHub에 보관한 기록은 그대로 남습니다.')) return; cfg = null; known = {}; clearTimeout(later); try { localStorage.removeItem(SK); localStorage.removeItem(SS); } catch (e) {} syShow(); };
 /* 다른 기기 연결: 열쇠와 카카오 키를 QR로 보여 준다. 그림은 이 기기 안에서 만든다 */
