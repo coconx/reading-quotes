@@ -1010,15 +1010,15 @@ async function refresh() {
 async function loadPics() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); }
 function syShow() { $('syOff').hidden = !!cfg; $('syCon').hidden = !cfg; $('syQr').hidden = true; $('syPic').textContent = ''; $('syMsg').textContent = ''; $('syncLine').hidden = !cfg; }
 async function link(t, r) {
-  const say = x => { $('syMsg').textContent = x; }; say('연결하는 중입니다.'); cfg = {t, r: r || '', b: 'main'};
+  const say = x => { $('syMsg').textContent = x; }; say('연결하는 중입니다.'); cfg = {t, r: r || '', b: 'main'}; let step = 0, repo = r || '';
   try {
-    if (!r) cfg.r = (await hub('/user')).login + '/hangujeol-data'; const R = await hub('/repos/' + cfg.r);
+    if (!r) cfg.r = (await hub('/user')).login + '/hangujeol-data'; repo = cfg.r; step = 1; const R = await hub('/repos/' + cfg.r); step = 2;
     if (!R.private) { cfg = null; return say('이 저장소는 공개돼 있어 연결하지 않았습니다. 비공개로 바꾼 뒤 다시 연결해 주세요.'); }
     cfg.b = R.default_branch || 'main';
     /* 막 만든 빈 저장소에는 첫 파일을 하나 넣는다 */
     try { await hub('/repos/' + cfg.r + '/git/ref/heads/' + cfg.b); } catch (e) { if (e.code !== 409 && e.code !== 404) throw e; await hub('/repos/' + cfg.r + '/contents/README.md', {message: '한구절 보관함', content: btoa('hangujeol')}, 'PUT'); }
     known = {}; if (!keep(SK, cfg)) { cfg = null; return say('이 기기에 열쇠를 저장하지 못했습니다.'); } keep(SS, known); $('syKey').value = ''; dirty = true; stopAt = 0; syShow(); toast('연결했습니다.'); sync();
-  } catch (e) { cfg = null; console.warn(e); say(e.code === 401 ? '열쇠가 맞지 않습니다. 다시 복사해 붙여 주세요.' : e.code === 404 || e.code === 403 ? '저장소를 열 수 없습니다. 열쇠를 만들 때 hangujeol-data 저장소를 골랐는지 확인해 주세요.' : 'GitHub에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
+  } catch (e) { cfg = null; console.warn(e); say(e.code === 401 ? '열쇠가 맞지 않습니다. 다시 복사해 붙여 주세요.' : (e.code === 404 || e.code === 403) && step === 2 ? '저장소는 찾았지만 쓸 권한이 없습니다. 열쇠 설정의 Permissions에서 Contents를 Read and write로 바꿔 주세요. (' + e.code + ')' : (e.code === 404 || e.code === 403) && step === 1 ? '이 열쇠로는 ' + repo + ' 저장소가 보이지 않습니다. 열쇠 설정의 Repository access에서 이 저장소를 골라 주세요. (' + e.code + ')' : e.code ? 'GitHub가 연결을 받지 않았습니다. (' + e.code + ')' : 'GitHub에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
 }
 $('syOn').onclick = () => { const t = $('syKey').value.trim(); if (!t) return $('syKey').focus(); link(t); };
 $('syNow').onclick = () => { dirty = true; stopAt = 0; sync(); };
