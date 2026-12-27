@@ -151,6 +151,10 @@ body.drop::after{content:"여기에 놓으세요";position:fixed;inset:12px;z-in
 <main>
 <section id="home">
   <div class="top"><h1>책꽂이</h1><button class="main" id="addBook">책 추가</button></div>
+  <div class="card" id="qrCard" hidden style="display:flex;gap:20px;align-items:center">
+    <div id="qrPic" style="width:260px;height:260px;flex:none;background:#fff"></div>
+    <div><h2 style="margin-top:0">아이폰 연결</h2><p>아이폰의 한구절 맨 아래 "다른 기기와 맞추기"에서 "다른 기기의 QR 찍기"를 누르고 이 QR을 비추세요.</p><p class="dim">열쇠가 들어 있으니 남에게 보이지 마세요. 아이폰의 책이 들어오면 저절로 사라집니다.</p><button class="link" id="qrHide">QR 숨기기</button></div>
+  </div>
   <p class="dim" id="shelfInfo"></p>
   <div class="tabs" id="tabs"><button data-t="">모두</button><button data-t="now">읽는 중</button><button data-t="done">다 읽은 책</button></div>
   <div class="tabs" id="modes" role="group" aria-label="책꽂이 모양"><button data-v="">표지로 보기</button><button data-v="spine">책등으로 보기</button></div>
@@ -946,9 +950,14 @@ function both() { return cfg ? ' 연결된 다른 기기에서도 지워집니�
 function touch() { dirty = true; if (cfg) { clearTimeout(later); later = setTimeout(sync, 4000); } }
 function status(t) { note = t; $('syState').textContent = t; $('syncLine').textContent = t; $('syncLine').hidden = !cfg; qrRow(); }
 /* 컴퓨터 책꽂이에서 QR을 바로 띄운다. 주소 끝에 #qr을 붙여도 뜬다 */
-function qrRow() { $('qrRow').hidden = !cfg || innerWidth < 1000; }
-function showQr() { moving(); $('syShow').click(); }
-$('qrBtn').onclick = showQr; addEventListener('resize', qrRow);
+const QO = 'reading-qr-off', qrOff = v => { try { v ? localStorage.setItem(QO, '1') : localStorage.removeItem(QO); } catch (e) {} qrRow(); }; let qrFor = '';
+function qrRow() {
+  let off = true; try { off = localStorage.getItem(QO) === '1'; } catch (e) {} const pc = !!cfg && innerWidth >= 1000, on = pc && !off; $('qrRow').hidden = !pc || on; $('qrCard').hidden = !on; $('qrCard').style.display = on ? 'flex' : 'none';
+  const k = on ? cfg.t + cfg.r + getKey() : ''; if (k === qrFor) return; qrFor = k; $('qrPic').textContent = '';
+  if (on) drawQr($('qrPic')).catch(e => { console.error(e); if (qrFor === k) { qrFor = ''; $('qrPic').textContent = 'QR을 만들지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'; } });
+}
+function showQr() { home(); qrOff(false); scrollTo(0, 0); }
+$('qrHide').onclick = () => qrOff(true); $('qrBtn').onclick = showQr; addEventListener('resize', qrRow);
 async function hub(path, body, method, raw, t = cfg.t) {
   const r = await fetch('https://api.github.com' + path, {method: method || (body ? 'POST' : 'GET'), cache: 'no-store', headers: {Authorization: 'Bearer ' + t, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
   if (!r.ok) { const e = new Error('GitHub 답 ' + r.status); e.code = r.status; e.wait = +r.headers.get('retry-after') || 0; throw e; } return raw ? r.blob() : r.json();
@@ -966,7 +975,7 @@ async function sync() {
       more = false; const R = '/repos/' + mine.r + '/git/', head = (await hub(R + 'ref/heads/' + mine.b)).object.sha; if (cfg !== mine) return; if (head === known.head && !dirty) break;
       if (turn === 1) status('맞추는 중입니다.'); dirty = false; const tree = await hub(R + 'trees/' + head + '?recursive=1'), T = new Map(tree.tree.filter(x => x.type === 'blob').map(x => [x.path, x.sha])); if (tree.truncated) throw new Error('저장소가 너무 큼');
       /* 받기 */
-      let far = '', same = {}; if (T.has('books.json')) { const D = JSON.parse(await (await hub(R + 'blobs/' + T.get('books.json'), null, 'GET', true)).text()); if (!Array.isArray(D.books)) throw new Error('모르는 모양'); far = face(D); if (cfg !== mine) return; if (far !== face(db)) { for (const b of D.books) if (b.cover && !/^https:/.test(b.cover)) b.cover = ''; same = merge(D); await fold(); put(true); changed = true; } }
+      let far = '', same = {}; if (T.has('books.json')) { const D = JSON.parse(await (await hub(R + 'blobs/' + T.get('books.json'), null, 'GET', true)).text()); if (!Array.isArray(D.books)) throw new Error('모르는 모양'); far = face(D); if (cfg !== mine) return; if (far !== face(db)) { for (const b of D.books) if (b.cover && !/^https:/.test(b.cover)) b.cover = ''; const n0 = db.books.length; same = merge(D); await fold(); put(true); changed = true; if (db.books.length > n0) qrOff(true); } }
       const S = new Set(db.books.flatMap(b => b.sessions.map(s => s.id))), ids = new Set(db.books.map(b => b.id)), alt = {}; for (const b of db.books) for (const i of b.alt || []) alt[i] = b.id;
       const seenM = known.meta = known.meta || {}, sent = known.sent = known.sent || {}, have = new Map((await pics()).map(x => [x.id, x.m || 1])), M = [...T].filter(([k, v]) => /^p\/.*\.json$/.test(k) && seenM[k] !== v); let got = 0;
       for (const [k, sha] of M) {
@@ -1047,9 +1056,10 @@ let qrJs = null; const qrMaker = () => qrJs || (qrJs = new Promise((ok, no) => {
   j.onload = () => { const W = window.ZXingWASM; if (old) window.ZXingWASM = old; W.prepareZXingModule({overrides: {locateFile: (f, d) => f.endsWith('.wasm') ? ZX + 'writer/' + f : d + f}}); ok(W); }; document.head.append(j);
 }).catch(e => { qrJs = null; throw e; }));
 $('syShow').onclick = async () => {
-  if (!$('syQr').hidden) return syShow(); try { const W = await qrMaker(), o = await W.writeBarcode('HGJSYNC1' + JSON.stringify({t: cfg.t, r: cfg.r, k: getKey()}), {format: 'QRCode', scale: 6}); if (!o.image) throw new Error(o.error || 'QR을 만들지 못함'); const i = el('img'), u = URL.createObjectURL(o.image); i.alt = '다른 기기 연결용 QR'; i.style.cssText = 'width:100%;display:block;image-rendering:pixelated'; i.onload = () => URL.revokeObjectURL(u); i.src = u; $('syPic').textContent = ''; $('syPic').append(i); $('syQr').hidden = false; }
+  if (!$('syQr').hidden) return syShow(); try { await drawQr($('syPic')); $('syQr').hidden = false; }
   catch (e) { console.error(e); toast('QR을 만들지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
 };
+async function drawQr(box) { const W = await qrMaker(), o = await W.writeBarcode('HGJSYNC1' + JSON.stringify({t: cfg.t, r: cfg.r, k: getKey()}), {format: 'QRCode', scale: 6}); if (!o.image) throw new Error(o.error || 'QR을 만들지 못함'); const i = el('img'), u = URL.createObjectURL(o.image); i.alt = '다른 기기 연결용 QR'; i.style.cssText = 'width:100%;display:block;image-rendering:pixelated'; i.onload = () => URL.revokeObjectURL(u); i.src = u; box.textContent = ''; box.append(i); }
 $('syScan').onclick = async () => {
   const say = x => { $('syMsg').textContent = x; }, v = $('scanVideo'); let st; try { st = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}}); } catch (e) { console.warn(e); return say('카메라를 열지 못했습니다. 카메라를 허용해 주세요.'); }
   if ($('move').hidden) return st.getTracks().forEach(t => t.stop()); scanStream = st; v.srcObject = st; $('scanShot').hidden = true; $('scanLive').hidden = false; v.play().catch(() => {}); $('scanTip').textContent = '컴퓨터 화면의 QR을 네모 안에 맞춰 주세요.';
