@@ -155,12 +155,32 @@ body.drop::after{content:"여기에 놓으세요";position:fixed;inset:12px;z-in
   <div class="tabs" id="tabs"><button data-t="">모두</button><button data-t="now">읽는 중</button><button data-t="done">다 읽은 책</button></div>
   <div class="tabs" id="modes" role="group" aria-label="책꽂이 모양"><button data-v="">표지로 보기</button><button data-v="spine">책등으로 보기</button></div>
   <div id="shelf"></div>
-  <button class="link" id="moveBtn">다른 기기로 옮기기</button>
+  <p class="dim" id="syncLine" role="status" hidden></p>
+  <button class="link" id="moveBtn">다른 기기와 맞추기</button>
 </section>
 
 <section id="move" hidden>
   <div class="top"><button class="link" id="mvBack">책꽂이로</button></div>
-  <h1>다른 기기로 옮기기</h1>
+  <h1>다른 기기와 맞추기</h1>
+  <div class="card" id="syOff">
+    <h2 style="margin-top:0">저절로 맞추기</h2>
+    <p class="dim">내 GitHub의 비공개 저장소에 책, 구절, 사진을 보관해 두 기기를 맞춥니다. 연결하기 전에는 아무것도 보내지 않습니다.</p>
+    <div class="row"><button class="main grow" id="syScan">다른 기기의 QR 찍기</button></div>
+    <p class="dim">처음이라면 비공개 저장소를 만들고, 그 저장소만 여는 열쇠를 만들어 붙이세요. 열쇠를 만들 때 "Only select repositories"에서 hangujeol-data 하나만 고릅니다.</p>
+    <a class="btn" id="syRepo" target="_blank" rel="noopener noreferrer" href="https://github.com/new?name=hangujeol-data&visibility=private">1. 비공개 저장소 만들기</a>
+    <a class="btn" id="syMake" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=hangujeol&description=%ED%95%9C%EA%B5%AC%EC%A0%88%20%EC%95%B1%EC%9D%B4%20%EB%91%90%20%EA%B8%B0%EA%B8%B0%EB%A5%BC%20%EB%A7%9E%EC%B6%9C%20%EB%95%8C%20%EC%94%81%EB%8B%88%EB%8B%A4&expires_in=366&contents=write">2. 열쇠 만들기</a>
+    <label for="syKey">열쇠</label><input id="syKey" type="password" autocomplete="off" placeholder="github_pat_로 시작합니다">
+    <div class="row"><button class="dark grow" id="syOn">연결</button></div>
+    <p id="syMsg" role="status"></p>
+  </div>
+  <div class="card" id="syCon" hidden>
+    <h2 style="margin-top:0">저절로 맞추는 중</h2>
+    <p id="syState" role="status"></p>
+    <div class="row"><button class="grow" id="syNow">지금 맞추기</button><button class="dark grow" id="syShow">다른 기기 연결하기</button></div>
+    <div id="syQr" hidden><p>다른 기기의 한구절에서 "다른 기기와 맞추기", "다른 기기의 QR 찍기"를 누르고 이 그림을 비추세요. 열쇠가 들어 있으니 남에게 보이지 마세요.</p><div id="syPic" style="width:300px;max-width:100%;background:#fff"></div></div>
+    <button class="link" id="syOut">이 기기의 연결 끊기</button>
+  </div>
+  <h2>파일로 옮기기</h2>
   <p class="dim">책, 구절, 표지, 사진을 파일 하나에 담습니다. 다른 기기에서 그 파일을 가져오면 두 기기의 기록을 합칩니다. 카카오 키는 담지 않습니다.</p>
   <h2>이 기기의 기록 내보내기</h2>
   <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:inherit"><input type="checkbox" id="mvPhotos" checked style="width:22px;height:22px">책을 찍은 사진도 담기</label>
@@ -315,7 +335,7 @@ function stamp() {
 }
 function bury(id, t = Date.now()) { (db.gone = db.gone || {})[id] = t; }
 rebase();
-function put() { stamp(); try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { toast('저장하지 못했습니다. 독서기록을 먼저 내보내 주세요.'); return false; } }
+function put(quiet) { stamp(); if (!quiet) touch(); try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { toast('저장하지 못했습니다. 독서기록을 먼저 내보내 주세요.'); return false; } }
 let tt; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2600); }
 function show(...v) { for (const s of ['home', 'move', 'add', 'bk', 'read', 'toc', 'page', 'edit', 'out']) $(s).hidden = !v.includes(s); if (!v.includes('edit')) scrollTo(0, 0); }
 const span = q => !q.p1 ? '' : q.p2 && q.p2 !== q.p1 ? q.p1 + '~' + q.p2 : q.p1;
@@ -338,7 +358,7 @@ function cover(b) {
   const u = covers[b.id] || b.cover; if (!u) { made(); return c; } const i = el('img'); i.alt = ''; i.onerror = made; i.src = u; c.append(i); return c;
 }
 async function loadCovers() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); if (!$('home').hidden) home(); }
-function dropCover(b, k = 'cover') { const m = bag(k); if (m[b.id]) URL.revokeObjectURL(m[b.id]); delete m[b.id]; return dbDel(k + '-' + b.id); }
+function dropCover(b, k = 'cover') { bury(k + '-' + b.id, Date.now() - 1); put(); const m = bag(k); if (m[b.id]) URL.revokeObjectURL(m[b.id]); delete m[b.id]; return dbDel(k + '-' + b.id); }
 function home() {
   closeCam(); closeScan(); book = ses = pend = cur = coverFor = picked = null; shots = []; show('home'); const L = db.books.filter(b => !tab || (tab === 'done') === !!b.done).sort((x, y) => when(y) > when(x) ? 1 : when(y) < when(x) ? -1 : 0), H = $('shelf'); H.textContent = '';
   $('shelfInfo').textContent = db.books.length ? '책 ' + db.books.length + '권, 다 읽은 책 ' + db.books.filter(b => b.done).length + '권' : '아직 꽂힌 책이 없습니다. "책 추가"로 첫 책을 꽂아 보세요.';
@@ -362,7 +382,7 @@ function detail(b) {
 }
 $('bkBack').onclick = home; $('bkRead').onclick = () => begin(one);
 $('bkDone').onclick = () => { one.done = one.done ? '' : today(); if (put()) detail(one); };
-$('bkDel').onclick = () => { const b = one; if (!confirm('"' + b.title + '"의 블럭 ' + count(b) + '개와 독서기록을 모두 지울까요?')) return; b.sessions.forEach(x => dbPurge(x.id)); dropCover(b); dropCover(b, 'spine'); db.books = db.books.filter(x => x !== b); for (const i of b.alt || []) bury(i); put(); home(); };
+$('bkDel').onclick = () => { const b = one; if (!confirm('"' + b.title + '"의 블럭 ' + count(b) + '개와 독서기록을 모두 지울까요?' + both())) return; b.sessions.forEach(x => dbPurge(x.id)); dropCover(b); dropCover(b, 'spine'); db.books = db.books.filter(x => x !== b); for (const i of b.alt || []) bury(i); put(); home(); };
 $('cvFind').onclick = () => adding(one); $('cvPick').onclick = () => $('cvFile').click();
 $('cvDel').onclick = async () => { const b = one; await dropCover(b); b.cover = ''; if (put()) detail(b); };
 $('spPick').onclick = () => $('spFile').click(); $('spDel').onclick = async () => { const b = one; await dropCover(b, 'spine'); detail(b); };
@@ -442,7 +462,7 @@ async function barcode(f) {
 const scanSay = t => { $('scanInfo').textContent = t; };
 function gotIsbn(n) { scanSay('ISBN ' + n + '을 읽었습니다.'); scanned = n; $('title').value = n; $('author').value = ''; find(); }
 let scanStream = null;
-function closeScan() { if (scanStream) scanStream.getTracks().forEach(t => t.stop()); scanStream = null; $('scanVideo').srcObject = null; $('scanLive').hidden = true; }
+function closeScan() { $('scanShot').hidden = false; if (scanStream) scanStream.getTracks().forEach(t => t.stop()); scanStream = null; $('scanVideo').srcObject = null; $('scanLive').hidden = true; }
 $('scan').onclick = async () => {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('scanFile').click();
   const me = ++scanNo, v = $('scanVideo'); let st;
@@ -590,7 +610,7 @@ async function tocRow(f, l) {
 let idb = null;
 const store = m => (idb || (idb = new Promise((ok, no) => { const r = indexedDB.open('reading-shots', 1); r.onupgradeneeded = () => r.result.createObjectStore('shots', {keyPath: 'id'}).createIndex('ses', 'ses'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }))).then(d => d.transaction('shots', m).objectStore('shots'));
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const dbPut = (s, keep) => store('readwrite').then(o => req(o.put(Object.assign(s, {m: keep ? s.m || 1 : Date.now()})))).catch(e => { console.error(e); toast('사진을 보관하지 못했습니다. 앱을 닫기 전에 구간을 골라 주세요.'); });
+const dbPut = (s, keep) => (keep || touch(), store('readwrite')).then(o => req(o.put(Object.assign(s, {m: keep ? s.m || 1 : Date.now()})))).catch(e => { console.error(e); toast('사진을 보관하지 못했습니다. 앱을 닫기 전에 구간을 골라 주세요.'); });
 const dbDel = id => store('readwrite').then(o => req(o.delete(id))).catch(console.error);
 const dbAll = id => store('readonly').then(o => req(o.index('ses').getAll(id))).then(a => a.sort((x, y) => x.at - y.at).map(x => x.state === 'busy' ? {...x, state: 'wait'} : x)).catch(e => { console.error(e); return []; });
 async function dbPurge(id) { for (const s of await dbAll(id)) { bury(s.id); await dbDel(s.id); } put(); }
@@ -705,7 +725,7 @@ $('prev').onclick = () => view(si - 1); $('nextShot').onclick = () => view(si + 
 $('bigBtn').onclick = () => { $('bigBtn').textContent = $('stage').classList.toggle('big') ? '한눈에 보기' : '크게 보기'; };
 function setNo(s, v) { s.no = v; for (const q of ses.quotes) if (q.a) { if (q.a[0] === s.id) q.p1 = v; if (q.b[0] === s.id) q.p2 = q.b[0] === q.a[0] ? '' : v; } put(); }
 $('no').oninput = () => { const s = shots[si]; s.typed = true; setNo(s, $('no').value.trim()); dbPut(s); };
-$('dropShot').onclick = () => { if (!confirm('이 사진을 지울까요? 저장한 구절은 남습니다.')) return; const s = shots[si]; if (pend && pend[0] === s.id) pend = null; cur = null; loosen(s); shots.splice(si, 1); bury(s.id); put(); dbDel(s.id); view(si); };
+$('dropShot').onclick = () => { if (!confirm('이 사진을 지울까요? 저장한 구절은 남습니다.' + both())) return; const s = shots[si]; if (pend && pend[0] === s.id) pend = null; cur = null; loosen(s); shots.splice(si, 1); bury(s.id); put(); dbDel(s.id); view(si); };
 function loosen(s) { for (const q of ses.quotes) if (q.a && (q.a[0] === s.id || q.b[0] === s.id)) { delete q.a; delete q.b; delete q.tokens; } put(); }
 function ui() {
   const s = shots[si]; if (!s || $('page').hidden) return; const left = shots.filter(x => x.state === 'wait' || x.state === 'busy').length, a = cur ? cur.a : pend;
@@ -845,7 +865,7 @@ function markdown() {
 }
 const fname = () => (book.title.replace(/[^0-9A-Za-z가-힣 ]/g, '').trim().replace(/ +/g, '_') || '책') + '_독서기록_' + ses.start.replace(/-/g, '');
 function out() { show('out'); $('md').textContent = markdown(); $('purge').hidden = !shots.length; $('purge').textContent = '이 기록의 사진 ' + shots.length + '장 지우기'; }
-$('purge').onclick = async () => { if (!confirm('사진을 지울까요? 독서기록은 남습니다.')) return; await dbPurge(ses.id); shots = []; out(); };
+$('purge').onclick = async () => { if (!confirm('사진을 지울까요? 독서기록은 남습니다.' + both())) return; await dbPurge(ses.id); shots = []; out(); };
 $('reopen').onclick = () => { const o = book.sessions.find(x => !x.end); if (o && o !== ses) return toast('진행 중인 독서가 있습니다. 그 독서를 먼저 종료해 주세요.'); ses.end = null; put(); si = 0; reading(); run(); };
 $('finish').onclick = $('finish2').onclick = () => { if (!ses.quotes.length) return toast('모은 구절이 없습니다.'); ses.end = today(); put(); out(); };
 $('outBack').onclick = home;
@@ -866,7 +886,7 @@ async function packUp() {
   pack = f; $('mvInfo').textContent = '책 ' + db.books.length + '권, 구절 ' + db.books.reduce((a, b) => a + count(b), 0) + '개, 사진 ' + F.filter(x => x.ses !== 'covers').length + '장, 파일 크기 ' + size(f.size);
   let can = false; try { can = !!(navigator.canShare && navigator.canShare({files: [f]})); } catch (e) {} $('mvShare').hidden = !can; $('mvSave').disabled = false;
 }
-function moving() { show('move'); pack = null; $('mvDone').textContent = ''; $('mvSave').disabled = true; $('mvShare').hidden = true; $('mvInfo').textContent = '파일을 만드는 중입니다.'; packUp().catch(e => { console.error(e); $('mvInfo').textContent = '파일을 만들지 못했습니다.'; }); }
+function moving() { show('move'); syShow(); pack = null; $('mvDone').textContent = ''; $('mvSave').disabled = true; $('mvShare').hidden = true; $('mvInfo').textContent = '파일을 만드는 중입니다.'; packUp().catch(e => { console.error(e); $('mvInfo').textContent = '파일을 만들지 못했습니다.'; }); }
 $('moveBtn').onclick = moving; $('mvBack').onclick = home; $('mvPhotos').onchange = moving; $('mvPick').onclick = () => $('mvFile').click();
 $('mvSave').onclick = () => { if (!pack) return; const a = el('a'); a.href = URL.createObjectURL(pack); a.download = pack.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 $('mvShare').onclick = async () => { try { await navigator.share({files: [pack]}); } catch (e) { if (e.name !== 'AbortError') toast('공유하지 못했습니다. "파일로 저장"을 써 주세요.'); } };
@@ -894,6 +914,13 @@ function merge(D) {
   for (const b of db.books) { const top = new Map(); for (const s of b.sessions) for (const q of s.quotes) if (!top.has(q.id) || (q.m || 1) > (top.get(q.id).m || 1)) top.set(q.id, q); for (const s of b.sessions) s.quotes = s.quotes.filter(q => top.get(q.id) === q); }
   db.books = prune(db.books, 'sessions'); rebase(); return same;
 }
+/* 두 기기에서 따로 시작한 같은 책의 독서는 하나로 모으고, 모두 쪽 번호가 있으면 책의 차례로 놓는다 */
+async function fold() {
+  const to = {};
+  for (const b of db.books) { const [a, ...R] = b.sessions.filter(s => !s.end).sort((x, y) => x.id < y.id ? -1 : 1); for (const r of R) { to[r.id] = a.id; a.quotes.push(...r.quotes); if (r.start < a.start) a.start = r.start; b.sessions = b.sessions.filter(s => s !== r); } }
+  for (const id in to) for (const x of await dbAll(id)) { x.ses = to[id]; await dbPut(x); }
+  for (const b of db.books) for (const s of b.sessions) if (s.quotes.every(q => +q.p1 > 0)) s.quotes.sort((x, y) => x.p1 - y.p1 || ((x.at || '') < (y.at || '') ? -1 : 1));
+}
 async function bring(f) {
   const say = t => { $('mvDone').textContent = t; }; say('가져오는 중입니다.');
   try {
@@ -904,14 +931,124 @@ async function bring(f) {
       if (x.ses === 'covers') { if (same[x.book]) { x.book = same[x.book]; x.id = (x.kind || 'cover') + '-' + x.book; } if (!ids.has(x.book)) continue; } else if (!S.has(x.ses)) continue;
       if ((mine.get(x.id) || 0) >= (x.m || 1) || (db.gone[x.id] || 0) >= (x.m || 1)) continue; x.blob = new Blob([await x.blob.arrayBuffer()], {type}); await dbPut(x, true); if (x.ses !== 'covers') n++; else if (bag(x.kind)[x.book]) { URL.revokeObjectURL(bag(x.kind)[x.book]); delete bag(x.kind)[x.book]; }
     }
-    /* 두 기기에서 따로 시작한 같은 책의 독서는 하나로 모은다 */
-    for (const b of db.books) { const [a, ...R] = b.sessions.filter(s => !s.end).sort((x, y) => x.id < y.id ? -1 : 1); for (const r of R) { a.quotes.push(...r.quotes); if (r.start < a.start) a.start = r.start; for (const x of await dbAll(r.id)) { x.ses = a.id; await dbPut(x); } b.sessions = b.sessions.filter(s => s !== r); } }
-    /* 모두 쪽 번호가 있으면 책의 차례로 놓는다 */
-    for (const b of db.books) for (const s of b.sessions) if (s.quotes.every(q => +q.p1 > 0)) s.quotes.sort((x, y) => x.p1 - y.p1);
+    await fold();
     put(); await loadCovers(); await packUp(); const q1 = db.books.reduce((a, b) => a + count(b), 0); say('가져왔습니다. 책 ' + n0 + '권에서 ' + db.books.length + '권, 구절 ' + q0 + '개에서 ' + q1 + '개가 됐고 사진 ' + n + '장을 받았습니다.');
   } catch (e) { console.error(e); say('가져오지 못했습니다. 한구절에서 내보낸 파일(.hgj)인지 확인해 주세요.'); }
 }
 $('mvFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bring(f); };
+
+/* 저절로 맞추기: 저장소에 books.json과 p/<사진>.json, p/<사진>-<판>.jpg를 둔다. 한 번 맞출 때 커밋 하나를 만들고, 그 사이 다른 기기가 먼저 올렸으면 다시 합친다 */
+const SK = 'reading-sync', SS = 'reading-sync-state', load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+let cfg = load(SK, null), known = load(SS, {}), dirty = true, syncing = false, later = 0, note = '', stopAt = 0;
+function both() { return cfg ? ' 연결된 다른 기기에서도 지워집니다.' : ''; }
+function touch() { dirty = true; if (cfg) { clearTimeout(later); later = setTimeout(sync, 4000); } }
+function status(t) { note = t; $('syState').textContent = t; $('syncLine').textContent = t; $('syncLine').hidden = !cfg; }
+async function hub(path, body, method, raw) {
+  const r = await fetch('https://api.github.com' + path, {method: method || (body ? 'POST' : 'GET'), cache: 'no-store', headers: {Authorization: 'Bearer ' + cfg.t, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
+  if (!r.ok) { const e = new Error('GitHub 답 ' + r.status); e.code = r.status; e.wait = +r.headers.get('retry-after') || 0; throw e; } return raw ? r.blob() : r.json();
+}
+const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+/* 차례와 상관없이 내용이 같은지 본다 */
+const canon = v => Array.isArray(v) ? (v.length && v[0] && v[0].id ? [...v].sort((a, b) => a.id < b.id ? -1 : 1) : v).map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
+const face = D => JSON.stringify(canon({books: D.books, gone: D.gone || {}}));
+const picName = x => 'p/' + x.id + '-' + (x.ses === 'covers' ? x.m || 1 : 0) + '.jpg';
+const pics = () => store('readonly').then(o => req(o.getAll()));
+async function sync() {
+  if (!cfg) return; if (syncing) { dirty = true; return; } if (Date.now() < stopAt) return; clearTimeout(later); syncing = true; const mine = cfg, up = {}; let more = true, turn = 0, changed = false;
+  try {
+    while (more && turn++ < 60) {
+      more = false; const R = '/repos/' + mine.r + '/git/', head = (await hub(R + 'ref/heads/' + mine.b)).object.sha; if (cfg !== mine) return; if (head === known.head && !dirty) break;
+      if (turn === 1) status('맞추는 중입니다.'); dirty = false; const tree = await hub(R + 'trees/' + head + '?recursive=1'), T = new Map(tree.tree.filter(x => x.type === 'blob').map(x => [x.path, x.sha])); if (tree.truncated) throw new Error('저장소가 너무 큼');
+      /* 받기 */
+      let far = '', same = {}; if (T.has('books.json')) { const D = JSON.parse(await (await hub(R + 'blobs/' + T.get('books.json'), null, 'GET', true)).text()); if (!Array.isArray(D.books)) throw new Error('모르는 모양'); far = face(D); if (cfg !== mine) return; if (far !== face(db)) { for (const b of D.books) if (b.cover && !/^https:/.test(b.cover)) b.cover = ''; same = merge(D); await fold(); put(true); changed = true; } }
+      const S = new Set(db.books.flatMap(b => b.sessions.map(s => s.id))), ids = new Set(db.books.map(b => b.id)), alt = {}; for (const b of db.books) for (const i of b.alt || []) alt[i] = b.id;
+      const seenM = known.meta = known.meta || {}, sent = known.sent = known.sent || {}, have = new Map((await pics()).map(x => [x.id, x.m || 1])), M = [...T].filter(([k, v]) => /^p\/.*\.json$/.test(k) && seenM[k] !== v); let got = 0;
+      for (const [k, sha] of M) {
+        const x = JSON.parse(await (await hub(R + 'blobs/' + sha, null, 'GET', true)).text()), file = T.get(x.file), id0 = x.id; if (cfg !== mine) return; status('사진을 받는 중입니다. ' + ++got + '/' + M.length); const {file: _, type, ...y} = x;
+        if (y.ses === 'covers' && !ids.has(y.book) && alt[y.book]) { y.book = alt[y.book]; y.id = (y.kind || 'cover') + '-' + y.book; }
+        if (file && (y.ses === 'covers' ? ids.has(y.book) : S.has(y.ses)) && (have.get(y.id) || 0) < (y.m || 1) && !((db.gone || {})[y.id] >= (y.m || 1))) {
+          y.blob = new Blob([await (await hub(R + 'blobs/' + file, null, 'GET', true)).arrayBuffer()], {type: type || 'image/jpeg'}); await dbPut(y, true); have.set(y.id, y.m || 1); changed = true; if (y.id === id0) sent[id0] = y.m || 1;
+          if (y.ses === 'covers' && bag(y.kind)[y.book]) { URL.revokeObjectURL(bag(y.kind)[y.book]); delete bag(y.kind)[y.book]; }
+        } else if (have.get(id0) === (x.m || 1)) sent[id0] = x.m || 1;
+        seenM[k] = sha; keep(SS, known);
+      }
+      /* 다른 기기에서 지운 사진 */
+      const all = await pics(); for (const x of all) if ((db.gone || {})[x.id] >= (x.m || 1)) { await dbDel(x.id); x.blob = null; changed = true; if (x.ses === 'covers' && bag(x.kind)[x.book]) { URL.revokeObjectURL(bag(x.kind)[x.book]); delete bag(x.kind)[x.book]; } }
+      if (changed) { await refresh(); changed = false; } if (cfg !== mine) return;
+      /* 올리기: 한 번에 열 장씩 */
+      const E = [], done = {}, P = all.filter(x => x.blob && x.state !== 'wait' && x.state !== 'busy' && (x.ses === 'covers' ? ids.has(x.book) : S.has(x.ses)) && !(sent[x.id] === (x.m || 1) && T.has('p/' + x.id + '.json'))); more = P.length > 10;
+      for (const [n, x] of P.slice(0, 10).entries()) {
+        status('사진을 올리는 중입니다. 남은 사진 ' + (P.length - n) + '장'); const f = picName(x), {blob, ...y} = x; if (!T.has(f)) { up[f] = up[f] || (await hub(R + 'blobs', {content: await b64(blob), encoding: 'base64'})).sha; E.push({path: f, mode: '100644', type: 'blob', sha: up[f]}); }
+        for (const k of T.keys()) if (k !== f && k.startsWith('p/' + x.id + '-') && /^[0-9]+\.jpg$/.test(k.slice(3 + x.id.length))) E.push({path: k, mode: '100644', type: 'blob', sha: null});
+        E.push({path: 'p/' + x.id + '.json', mode: '100644', type: 'blob', content: JSON.stringify({...y, file: f, type: blob.type})}); done[x.id] = x.m || 1;
+      }
+      const live = new Set(all.filter(x => x.blob).map(x => x.id)); for (const k of T.keys()) { const m = /^p\/(.+?)(?:\.json|-[0-9]+\.jpg)$/.exec(k); if (m && (db.gone || {})[m[1]] && !live.has(m[1])) E.push({path: k, mode: '100644', type: 'blob', sha: null}); }
+      if (face(db) !== far) E.push({path: 'books.json', mode: '100644', type: 'blob', content: JSON.stringify({app: 'hangujeol', v: 1, books: db.books, gone: db.gone || {}})});
+      if (!E.length) { known.head = head; keep(SS, known); continue; }
+      const t = await hub(R + 'trees', {base_tree: tree.sha, tree: E}), c = await hub(R + 'commits', {message: '한구절 맞춤', tree: t.sha, parents: [head]}); if (cfg !== mine) return;
+      try { await hub(R + 'refs/heads/' + mine.b, {sha: c.sha, force: false}, 'PATCH'); } catch (e) { if (e.code !== 422 && e.code !== 409) throw e; more = dirty = true; await new Promise(r => setTimeout(r, 300 + Math.random() * 900)); continue; }
+      for (const id in done) sent[id] = done[id]; known.head = c.sha; keep(SS, known);
+    }
+    const d = new Date(); status('저절로 맞추고 있습니다. 마지막으로 맞춘 때 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
+  } catch (e) {
+    console.warn(e); dirty = true; if (cfg !== mine) return; stopAt = Date.now() + (e.wait ? e.wait * 1000 : e.code === 403 || e.code === 429 ? 60000 : e.code === 401 ? 3600000 : 5000);
+    status(e.code === 401 ? '열쇠가 끝났거나 맞지 않습니다. 연결을 끊고 새 열쇠로 다시 연결해 주세요.' : e.code === 404 ? '저장소를 열 수 없습니다. 열쇠에서 hangujeol-data 저장소를 골랐는지 확인해 주세요.' : e.code === 403 || e.code === 429 ? 'GitHub가 잠시 기다리라고 합니다. 조금 뒤 다시 맞춥니다.' : '아직 맞추지 못했습니다. 인터넷이 연결되면 다시 맞춥니다. 기록은 이 기기에 저장돼 있습니다.');
+  } finally { syncing = false; if (cfg && cfg !== mine) sync(); else if (cfg && dirty) { clearTimeout(later); later = setTimeout(sync, Math.max(4000, stopAt - Date.now())); } }
+}
+/* 맞춘 뒤 보고 있던 화면을 그 자리에서 새로 그린다 */
+async function refresh() {
+  const y = scrollY; await loadPics(); if (one) one = db.books.find(b => b.id === one.id || (b.alt || []).includes(one.id)) || null;
+  if (book) {
+    const at = shots[si] && shots[si].id, b = db.books.find(x => x.id === book.id || (x.alt || []).includes(book.id)), s = b && (b.sessions.find(x => x.id === ses.id) || b.sessions.find(x => !x.end)); if (!s) { toast('다른 기기에서 이 책을 지웠습니다.'); return home(); }
+    const L = await dbAll(s.id), old = new Map(shots.map(x => [x.id, x])), inn = new Set(L.map(x => x.id)); book = b; ses = s;
+    shots = [...L.map(x => { const o = old.get(x.id); return !o ? x : (x.m || 1) > (o.m || 1) ? Object.assign(o, x) : o; }), ...shots.filter(x => !inn.has(x.id) && !((db.gone || {})[x.id]))].sort((a, b) => a.at - b.at); si = Math.max(0, shots.findIndex(x => x.id === at));
+    if (pend && ix(pend[0]) < 0) pend = null; if (cur && !ses.quotes.includes(cur)) cur = null;
+    if (!$('page').hidden) { if (!shots.length) reading(); else if (shots[si].id !== at) view(si); else ui(); } else if (!$('read').hidden) reading(); else if (!$('out').hidden) out(); run();
+  } else if (!$('home').hidden) home(); else if (!$('bk').hidden) { if (one) detail(one); else home(); }
+  scrollTo(0, y);
+}
+async function loadPics() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); }
+function syShow() { $('syOff').hidden = !!cfg; $('syCon').hidden = !cfg; $('syQr').hidden = true; $('syPic').textContent = ''; $('syMsg').textContent = ''; $('syncLine').hidden = !cfg; }
+async function link(t, r) {
+  const say = x => { $('syMsg').textContent = x; }; say('연결하는 중입니다.'); cfg = {t, r: r || '', b: 'main'};
+  try {
+    if (!r) cfg.r = (await hub('/user')).login + '/hangujeol-data'; const R = await hub('/repos/' + cfg.r);
+    if (!R.private) { cfg = null; return say('이 저장소는 공개돼 있어 연결하지 않았습니다. 비공개로 바꾼 뒤 다시 연결해 주세요.'); }
+    cfg.b = R.default_branch || 'main';
+    /* 막 만든 빈 저장소에는 첫 파일을 하나 넣는다 */
+    try { await hub('/repos/' + cfg.r + '/git/ref/heads/' + cfg.b); } catch (e) { if (e.code !== 409 && e.code !== 404) throw e; await hub('/repos/' + cfg.r + '/contents/README.md', {message: '한구절 보관함', content: btoa('hangujeol')}, 'PUT'); }
+    known = {}; if (!keep(SK, cfg)) { cfg = null; return say('이 기기에 열쇠를 저장하지 못했습니다.'); } keep(SS, known); $('syKey').value = ''; dirty = true; stopAt = 0; syShow(); toast('연결했습니다.'); sync();
+  } catch (e) { cfg = null; console.warn(e); say(e.code === 401 ? '열쇠가 맞지 않습니다. 다시 복사해 붙여 주세요.' : e.code === 404 || e.code === 403 ? '저장소를 열 수 없습니다. 열쇠를 만들 때 hangujeol-data 저장소를 골랐는지 확인해 주세요.' : 'GitHub에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
+}
+$('syOn').onclick = () => { const t = $('syKey').value.trim(); if (!t) return $('syKey').focus(); link(t); };
+$('syNow').onclick = () => { dirty = true; stopAt = 0; sync(); };
+$('syOut').onclick = () => { if (!confirm('이 기기의 연결을 끊을까요? 이 기기의 기록과 GitHub에 보관한 기록은 그대로 남습니다.')) return; cfg = null; known = {}; clearTimeout(later); try { localStorage.removeItem(SK); localStorage.removeItem(SS); } catch (e) {} syShow(); };
+/* 다른 기기 연결: 열쇠와 카카오 키를 QR로 보여 준다. 그림은 이 기기 안에서 만든다 */
+let qrJs = null; const qrMaker = () => qrJs || (qrJs = new Promise((ok, no) => {
+  const j = el('script'); j.src = ZX + 'iife/writer/index.js'; j.integrity = 'sha256-xdMJgXcQ8I+pZRXTBasgInDV1EZMa9d2Ptm7MYYu2FM='; j.crossOrigin = 'anonymous'; j.onerror = () => no(new Error('QR 도구를 받지 못함')); const old = window.ZXingWASM;
+  j.onload = () => { const W = window.ZXingWASM; if (old) window.ZXingWASM = old; W.prepareZXingModule({overrides: {locateFile: (f, d) => f.endsWith('.wasm') ? ZX + 'writer/' + f : d + f}}); ok(W); }; document.head.append(j);
+}).catch(e => { qrJs = null; throw e; }));
+$('syShow').onclick = async () => {
+  if (!$('syQr').hidden) return syShow(); try { const W = await qrMaker(), o = await W.writeBarcode('HGJSYNC1' + JSON.stringify({t: cfg.t, r: cfg.r, k: getKey()}), {format: 'QRCode', scale: 6}); if (!o.image) throw new Error(o.error || 'QR을 만들지 못함'); const i = el('img'), u = URL.createObjectURL(o.image); i.alt = '다른 기기 연결용 QR'; i.style.cssText = 'width:100%;display:block;image-rendering:pixelated'; i.onload = () => URL.revokeObjectURL(u); i.src = u; $('syPic').textContent = ''; $('syPic').append(i); $('syQr').hidden = false; }
+  catch (e) { console.error(e); toast('QR을 만들지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
+};
+$('syScan').onclick = async () => {
+  const say = x => { $('syMsg').textContent = x; }, v = $('scanVideo'); let st; try { st = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}}); } catch (e) { console.warn(e); return say('카메라를 열지 못했습니다. 카메라를 허용해 주세요.'); }
+  if ($('move').hidden) return st.getTracks().forEach(t => t.stop()); scanStream = st; v.srcObject = st; $('scanShot').hidden = true; $('scanLive').hidden = false; v.play().catch(() => {}); $('scanTip').textContent = '컴퓨터 화면의 QR을 네모 안에 맞춰 주세요.';
+  try {
+    const Z = await zxing(); while (scanStream === st) {
+      const w = v.videoWidth, h = v.videoHeight; if (w) {
+        const k = Math.min(1, 1280 / Math.max(w, h)), c = el('canvas'), W = c.width = Math.round(w * k), H = c.height = Math.round(h * k), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(v, 0, 0, W, H); const t = (await Z.readBarcodes(g.getImageData(0, 0, W, H), {formats: ['QRCode'], tryHarder: true})).map(r => r.text)[0]; if (scanStream !== st) return;
+        if (t && t.startsWith('HGJSYNC1')) { closeScan(); let D; try { D = JSON.parse(t.slice(8)); } catch (e) { return say('QR을 읽지 못했습니다. 다시 찍어 주세요.'); } if (!/^[\w.-]+\/[\w.-]+$/.test(D.r)) return say('한구절의 QR이 아닙니다.'); if (D.k && !getKey()) try { localStorage.setItem(KK, D.k); } catch (e) {} return link(D.t, D.r); }
+        if (t) $('scanTip').textContent = '한구절의 QR이 아닙니다. 컴퓨터에서 "다른 기기 연결하기"를 눌러 주세요.';
+      } await new Promise(r => setTimeout(r, 80));
+    }
+  } catch (e) { console.error(e); if (scanStream === st) { closeScan(); say('QR을 읽을 수 없습니다. 인터넷 연결을 확인해 주세요.'); } }
+};
+document.addEventListener('visibilitychange', () => { if (cfg && !document.hidden) sync(); else if (cfg && dirty) sync(); });
+addEventListener('online', () => { stopAt = 0; sync(); }); setInterval(() => { if (!document.hidden) sync(); }, 30000);
+/* 같은 브라우저의 다른 창에서 고친 것도 합친다 */
+addEventListener('storage', e => { if (e.key === KEY && e.newValue) try { merge(JSON.parse(e.newValue)); refresh(); } catch (x) { console.warn(x); } if (e.key === SK) { cfg = load(SK, null); known = load(SS, {}); syShow(); } });
 
 /* 컴퓨터: 끌어다 놓기, 붙여넣기, 화살표 키 */
 function feed(id, F) { const d = new DataTransfer(); for (const f of F) d.items.add(f); $(id).files = d.files; $(id).dispatchEvent(new Event('change')); }
@@ -927,7 +1064,7 @@ document.addEventListener('drop', e => { document.body.classList.remove('drop');
 document.addEventListener('paste', e => { const F = [...(e.clipboardData ? e.clipboardData.files : [])]; if (F.length && take(F)) e.preventDefault(); });
 document.addEventListener('keydown', e => { if ($('page').hidden || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d && shots[si + d]) { e.preventDefault(); view(si + d); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
-home(); loadCovers();
+home(); loadCovers(); if (cfg) { status('맞추는 중입니다.'); sync(); }
 </script>
 </body>
 </html>
