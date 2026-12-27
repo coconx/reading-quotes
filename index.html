@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="독서 구절">
+<meta name="theme-color" content="#f6f5f1">
+<title>독서 구절</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{--ink:#4c4544;--go:#c23f35;--sand:#c3a37f;--stone:#dad8cf;--bg:#f6f5f1;--card:#fff;--dim:#756d69;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:680px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+h1{font-size:24px;line-height:1.3;margin:4px 0 2px}
+h2{font-size:17px;margin:26px 0 8px}
+p{margin:6px 0}
+.dim{color:var(--dim);font-size:14px}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 14px;border:1px solid var(--stone);border-radius:10px;background:var(--card);cursor:pointer}
+button.main{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
+button.dark{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+button.link{border:0;background:none;padding:8px 4px;color:var(--dim);text-decoration:underline;text-underline-offset:3px}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sand);outline-offset:1px}
+input,textarea{width:100%;padding:10px 12px;border:1px solid var(--stone);border-radius:10px;background:var(--card)}
+textarea{min-height:84px;resize:vertical}
+label{display:block;font-size:14px;color:var(--dim);margin:12px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.row>.grow{flex:1 1 0;min-width:130px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card{background:var(--card);border-radius:14px;padding:14px 16px;margin:10px 0}
+.book{display:block;width:100%;text-align:left}
+.serif{font-family:"AppleMyungjo","Nanum Myeongjo",Batang,serif;font-size:17px;line-height:1.75}
+/* 노선: 구절 하나가 역 하나 */
+.rail{list-style:none;margin:14px 0;padding:0}
+.rail li{position:relative;padding:0 0 22px 62px}
+.rail li::before{content:"";position:absolute;left:43px;top:12px;bottom:-12px;width:4px;background:var(--go)}
+.rail li:last-child::before{display:none}
+.rail li::after{content:"";position:absolute;left:36px;top:5px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:4px solid var(--go)}
+.rail .pg{position:absolute;left:0;top:2px;width:32px;text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.rail .note{border-left:3px solid var(--sand);padding-left:10px;margin-top:6px}
+#stage{position:relative;background:var(--stone);border-radius:12px;overflow:auto;line-height:0}
+#sheet{position:relative;width:100%}
+#stage.big #sheet{width:200%}
+#sheet canvas{width:100%;height:auto;display:block}
+#sheet #over{position:absolute;inset:0;cursor:pointer}
+#stage.crop #over{touch-action:none;cursor:crosshair}
+#guide{font-weight:600;min-height:26px;margin:2px 0 6px}
+#panel{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--stone);margin:8px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));max-height:40vh;overflow:auto}
+#tocView{list-style:none;margin:8px 0;padding:0}
+#tocView li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--stone)}
+#tocView .sub{padding-left:18px;color:var(--dim)}
+#tocView span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.chap{font-weight:600;padding:0 0 10px 62px;position:relative;list-style:none}
+a.btn{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid var(--stone);border-radius:10px;background:var(--card);color:inherit;text-decoration:none}
+select{font:inherit;color:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--stone);border-radius:10px;background:var(--card);margin-top:8px}
+.hit{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:6px 0;padding:8px 10px}
+.hit img{width:40px;height:58px;object-fit:cover;border-radius:4px;background:var(--stone);flex:0 0 auto}
+.hit span{display:block}
+/* 책꽂이: 칸마다 아래에 선반이 있어 이어 보인다 */
+#shelf{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0}
+@media(min-width:560px){#shelf{grid-template-columns:repeat(5,1fr)}}
+.bk{display:block;min-width:0;min-height:0;padding:0 0 14px;border:0;border-radius:0;background:none;text-align:center;align-self:start}
+.bk .stand{display:flex;align-items:flex-end;justify-content:center;height:158px;padding:0 8px;border-bottom:8px solid var(--sand);box-shadow:0 5px 5px -4px rgba(76,69,68,.35)}
+.bk .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.4;padding:10px 6px 0}
+.bk .st{font-size:13px;color:var(--dim)}
+.cv{position:relative;width:96px;max-width:100%;height:140px;border-radius:2px 5px 5px 2px;overflow:hidden;box-shadow:1px 2px 5px rgba(76,69,68,.35);flex:0 0 auto;background:var(--stone)}
+.cv img{width:100%;height:100%;object-fit:cover;display:block}
+.cv .made{display:flex;flex-direction:column;justify-content:space-between;height:100%;padding:12px 8px 10px 14px;text-align:left;border-left:5px solid rgba(0,0,0,.18);font:600 13px/1.35 "AppleMyungjo","Nanum Myeongjo",Batang,serif;overflow:hidden}
+.cv .made i{font:400 12px/1.3 sans-serif}
+#shelf.spines{display:block}
+.board{display:flex;align-items:flex-end;height:212px;margin-bottom:20px;padding:0 4px;border-bottom:8px solid var(--sand);box-shadow:0 5px 5px -4px rgba(76,69,68,.35)}
+.sp{position:relative;flex:0 0 auto;min-height:0;padding:0;border:0;border-radius:2px;overflow:hidden;color:#fff;background:var(--ink);box-shadow:inset 3px 0 4px -2px rgba(255,255,255,.35),inset -4px 0 5px -2px rgba(0,0,0,.4)}
+.sp .edge{position:absolute;inset:0;background-size:1600% 100%;background-position:0 0}
+.sp .tx{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;writing-mode:vertical-rl;padding:12px 0 10px;text-align:left}
+.sp .edge+.tx{background:rgba(40,34,32,.6)}
+.sp .tx b{font:600 15px/1.25 "AppleMyungjo","Nanum Myeongjo",Batang,serif;max-height:136px;max-width:100%;overflow:hidden;line-height:1.2}
+.sp .tx i{font:400 12px/1.2 sans-serif;max-height:44px;overflow:hidden;white-space:nowrap}
+.sp img{width:100%;height:100%;object-fit:cover;display:block}
+#bk .head{display:flex;gap:16px;align-items:flex-end;margin:10px 0 16px}
+#bk .head>div:last-child{min-width:0}
+.tabs{display:flex;gap:6px;margin:12px 0 0}
+.tabs button{font-size:14px;border-radius:22px}
+.tabs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+#chips button{flex:0 0 auto;font-size:14px;padding:6px 12px;border-radius:22px}
+#chips button.on{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
+.blk{font-size:14px;font-weight:600;color:var(--go)}
+#stops{display:flex;gap:18px}
+.stop{display:flex;align-items:center;gap:6px;margin:2px 0 6px}
+.stop b{font-size:14px}
+.joint{min-height:0;padding:0 5px;margin:0 1px;border:1px dashed var(--sand);border-radius:6px;background:#faf4ec;font:13px/1.5 sans-serif}
+.nav{display:flex;align-items:center;gap:8px;margin:8px 0}
+.nav b{flex:1;text-align:center;font-variant-numeric:tabular-nums}
+.nav input{width:76px;text-align:center}
+#live{position:fixed;inset:0;background:#1d1a19;color:#fff;z-index:5;display:flex;flex-direction:column}
+#live video{flex:1;min-height:0;width:100%;object-fit:contain}
+#live.flash video{opacity:.25}
+.shutter{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 18px calc(20px + env(safe-area-inset-bottom))}
+#snap{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:var(--go);justify-self:center}
+#live button:not(#snap){background:none;color:#fff;border-color:#8d8480}
+#shotCount{font-weight:600}
+#liveDone{justify-self:end}
+pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;font:14px/1.65 ui-monospace,Consolas,"Malgun Gothic",monospace;overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:22px;max-width:90vw}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+  <div class="top"><h1>책꽂이</h1><button class="main" id="addBook">책 추가</button></div>
+  <p class="dim" id="shelfInfo"></p>
+  <div class="tabs" id="tabs"><button data-t="">모두</button><button data-t="now">읽는 중</button><button data-t="done">다 읽은 책</button></div>
+  <div class="tabs" id="modes" role="group" aria-label="책꽂이 모양"><button data-v="">표지로 보기</button><button data-v="spine">책등으로 보기</button></div>
+  <div id="shelf"></div>
+</section>
+
+<section id="add" hidden>
+  <div class="top"><button class="link" id="addBack">책꽂이로</button></div>
+  <h1 id="addTitle">책 추가</h1>
+  <div class="card">
+    <label for="title" style="margin-top:0">책 제목이나 ISBN</label><input id="title" autocomplete="off" enterkeyhint="search">
+    <div class="row"><button class="dark grow" id="find">책 찾기</button></div>
+    <div id="keyBox" hidden>
+      <p class="dim">책 찾기는 카카오의 무료 키가 있어야 합니다. <a href="https://developers.kakao.com/console/app" target="_blank" rel="noopener noreferrer">카카오 개발자 사이트</a>에서 앱을 만들고 "REST API 키"를 복사해 붙이세요. 이 기기에만 저장됩니다.</p>
+      <label for="kkey">카카오 REST API 키</label><input id="kkey" type="password" autocomplete="off">
+      <div class="row"><button class="grow" id="keySave">키 저장하고 찾기</button></div>
+    </div>
+    <div id="hits" aria-live="polite"></div>
+    <label for="author">저자</label><input id="author" autocomplete="off">
+    <label for="since">독서 시작일</label><input id="since" type="date">
+    <div class="row"><button class="main grow" id="start">독서 시작</button></div>
+  </div>
+</section>
+
+<section id="bk" hidden>
+  <div class="top"><button class="link" id="bkBack">책꽂이로</button><button class="link" id="bkDel">책 지우기</button></div>
+  <div class="head"><div id="bkCover"></div><div><h1 id="bkName"></h1><p class="dim" id="bkInfo"></p></div></div>
+  <div class="row"><button class="main grow" id="bkRead"></button><button class="grow" id="bkDone"></button></div>
+  <h2>독서기록</h2><div id="bkLog"></div>
+  <h2>표지</h2>
+  <div class="row"><button class="grow" id="cvFind">카카오에서 찾기</button><button class="grow" id="cvPick">표지 사진 넣기</button><button class="link" id="cvDel">표지 빼기</button></div>
+  <h2>책등</h2>
+  <p class="dim">사진이 없으면 표지의 색으로 만듭니다.</p>
+  <div class="row" style="align-items:flex-end"><div id="bkSpine"></div><button class="grow" id="spPick">책등 사진 넣기</button><button class="link" id="spDel">책등 사진 빼기</button></div>
+</section>
+
+<section id="read" hidden>
+  <div class="top"><button class="link" id="toHome">책꽂이로</button><button class="dark" id="finish">독서 종료</button></div>
+  <h1 id="bookName"></h1><p class="dim" id="bookInfo"></p>
+  <label for="since2">독서 시작일</label><input id="since2" type="date" style="max-width:200px">
+  <div class="row"><button class="main grow" id="shoot">연달아 찍기</button><button class="grow" id="pick">사진첩에서 여러 장</button></div>
+  <div class="row"><button class="dark grow" id="choose" hidden></button></div>
+  <button class="link" id="typed">직접 적기</button><button class="link" id="tocBtn"></button>
+  <ol class="rail" id="quotes"></ol>
+  <p class="dim" id="empty">아직 모은 구절이 없습니다.</p>
+</section>
+
+<section id="toc" hidden>
+  <div class="top"><button class="link" id="tocSkip">건너뛰기</button><button class="dark" id="tocSave">목차 저장</button></div>
+  <h1>목차 등록</h1>
+  <p class="dim">목차에 쪽 번호가 있으면 블럭이 몇 장에 속하는지 자동으로 나눕니다.</p>
+  <h2>책의 목차를 찍기</h2>
+  <div class="row"><button class="main grow" id="tocCam">목차 찍기</button><button class="grow" id="tocPick">사진첩에서 여러 장</button></div>
+  <h2>서점에서 복사해 붙이기</h2>
+  <p class="dim">책 정보에서 목차를 복사해 아래 칸에 붙이세요. 서점 목차에는 쪽 번호가 없을 때가 많습니다.</p>
+  <div class="row"><a class="btn grow" id="aladin" target="_blank" rel="noopener noreferrer">알라딘에서 찾기</a><a class="btn grow" id="kyobo" target="_blank" rel="noopener noreferrer">교보문고에서 찾기</a></div>
+  <p id="tocBusy" role="status" hidden></p>
+  <label for="tocText">한 줄에 제목 하나, 줄 끝에 쪽 번호</label>
+  <textarea id="tocText" style="min-height:200px" placeholder="1장 느리게 읽기 12"></textarea>
+  <h2 id="tocCount" hidden></h2><ol id="tocView"></ol>
+</section>
+
+<section id="page" hidden>
+  <div class="top"><button class="link" id="toRead">구절 목록으로</button><button class="dark" id="finish2">독서 종료</button></div>
+  <div class="nav"><button id="prev" aria-label="앞 사진">앞</button><b id="where"></b><label for="no" style="margin:0">쪽</label><input id="no" inputmode="numeric" autocomplete="off"><button id="nextShot" aria-label="다음 사진">다음</button></div>
+  <div id="stage"><div id="sheet"><canvas id="photo"></canvas><canvas id="over"></canvas></div></div>
+  <div class="row" style="margin:2px 0"><button class="link" id="bigBtn">크게 보기</button><button class="link" id="cropBtn">읽을 곳만 자르기</button><button class="link" id="dropShot">사진 지우기</button></div>
+  <div id="panel">
+    <div id="chips" aria-label="고른 블럭"></div>
+    <div id="guide" role="status" aria-live="polite"></div>
+    <div id="stops" hidden>
+      <div class="stop"><b style="color:var(--go)">출발</b><button data-m="a,-1" aria-label="출발을 앞 단어로">앞</button><button data-m="a,1" aria-label="출발을 뒤 단어로">뒤</button></div>
+      <div class="stop" id="stopB"><b>도착</b><button data-m="b,-1" aria-label="도착을 앞 단어로">앞</button><button data-m="b,1" aria-label="도착을 뒤 단어로">뒤</button></div>
+    </div>
+    <div id="active" hidden>
+      <div class="card serif" id="preview"></div>
+      <textarea id="note" aria-label="내 생각" placeholder="내 생각(적지 않아도 됩니다)" style="min-height:46px"></textarea>
+      <select id="chapSel" aria-label="이 블럭의 장" hidden></select>
+      <button class="link" id="fix">글자 고치기</button><button class="link" id="undo">이 블럭 지우기</button>
+    </div>
+    <button class="link" id="reset" hidden>출발 취소</button>
+  </div>
+</section>
+
+<section id="edit" hidden>
+  <h2>구절 고치기</h2>
+  <textarea id="text" class="serif" aria-label="구절" style="min-height:180px"></textarea>
+  <div class="row">
+    <div class="grow"><label for="p1">쪽 번호</label><input id="p1" inputmode="numeric" autocomplete="off"></div>
+    <div class="grow"><label for="p2">끝나는 쪽(이어질 때)</label><input id="p2" inputmode="numeric" autocomplete="off"></div>
+  </div>
+  <label for="note2">내 생각</label><textarea id="note2"></textarea>
+  <div class="row"><button class="main grow" id="save">저장</button><button id="cancel">취소</button></div>
+</section>
+
+<div id="live" hidden><video id="video" playsinline muted autoplay></video>
+  <div class="shutter"><span id="shotCount">0장</span><button id="snap" aria-label="찍기"></button><button id="liveDone">다 찍음</button></div></div>
+
+<section id="out" hidden>
+  <div class="top"><button class="link" id="outBack">책꽂이로</button><button class="link" id="reopen">구절 더 모으기</button></div>
+  <h1>독서기록</h1>
+  <div class="row"><button class="main grow" id="share">공유</button><button class="grow" id="copy">복사</button><button class="grow" id="down">파일 저장</button><button class="grow" id="obs">옵시디언으로</button></div>
+  <pre id="md"></pre>
+  <button class="link" id="purge" hidden></button>
+</section>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="lib" accept="image/*" multiple hidden>
+<input type="file" id="tocCamF" accept="image/*" capture="environment" hidden>
+<input type="file" id="tocLibF" accept="image/*" multiple hidden>
+<input type="file" id="cvFile" accept="image/*" hidden>
+<input type="file" id="spFile" accept="image/*" hidden>
+<div id="toast" role="status" hidden></div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), NL = String.fromCharCode(10), KEY = 'reading-quotes-1';
+const OCR = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let db = {books: []};
+try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) { console.warn('저장 자료를 읽지 못함', e); }
+let book = null, ses = null, shots = [], si = 0, pend = null, cur = null, form = null;
+
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+function put() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { toast('저장하지 못했습니다. 독서기록을 먼저 내보내 주세요.'); return false; } }
+let tt; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2600); }
+function show(...v) { for (const s of ['home', 'add', 'bk', 'read', 'toc', 'page', 'edit', 'out']) $(s).hidden = !v.includes(s); if (!v.includes('edit')) scrollTo(0, 0); }
+const span = q => !q.p1 ? '' : q.p2 && q.p2 !== q.p1 ? q.p1 + '~' + q.p2 : q.p1;
+
+/* 책꽂이 */
+let tab = '', picked = null, coverFor = null;
+const covers = {}, spines = {}, bag = k => k === 'spine' ? spines : covers, count = b => b.sessions.reduce((a, s) => a + s.quotes.length, 0), when = b => b.sessions.reduce((a, s) => s.start > a ? s.start : a, '');
+const INK = [['#c23f35', '#fff'], ['#4c4544', '#fff'], ['#c3a37f', '#33291f'], ['#dad8cf', '#4c4544']], mark = b => [...b.title].reduce((a, x) => a + x.codePointAt(0), 0);
+/* 책등: 찍은 사진이 먼저, 없으면 표지 왼쪽 끝을 늘려 깔고 제목을 세로로 쓴다. 두께와 높이는 제목으로 정해 늘 같다 */
+const thick = b => 40 + mark(b) % 4 * 5;
+function spine(b) {
+  const c = el('button', 'sp'), n = mark(b), u = covers[b.id] || b.cover; c.style.width = thick(b) + 'px'; c.style.height = 176 + n % 5 * 7 + 'px'; c.setAttribute('aria-label', b.title + (b.done ? ', 다 읽음' : ''));
+  if (spines[b.id]) { const i = el('img'); i.alt = ''; i.src = spines[b.id]; c.append(i); return c; }
+  if (u) { const e = el('span', 'edge'); e.style.backgroundImage = 'url("' + u.replace(/["\\\n]/g, encodeURIComponent) + '")'; c.append(e); } else { c.style.background = INK[n % 4][0]; c.style.color = INK[n % 4][1]; }
+  const t = el('span', 'tx'); t.append(el('b', '', b.title.length > 17 ? b.title.slice(0, 16).trim() + '…' : b.title), el('i', '', (b.author || '').split(',')[0])); c.append(t); return c;
+}
+/* 표지: 직접 넣은 사진이 먼저, 다음은 카카오 주소, 없으면 제목으로 만든다 */
+function cover(b) {
+  const c = el('div', 'cv'), made = () => { c.textContent = ''; const P = INK, k = mark(b) % 4, m = el('div', 'made'); m.style.background = P[k][0]; m.style.color = P[k][1]; m.append(el('span', '', b.title.length > 32 ? b.title.slice(0, 30).trim() + '…' : b.title), el('i', '', b.author || '')); c.append(m); };
+  const u = covers[b.id] || b.cover; if (!u) { made(); return c; } const i = el('img'); i.alt = ''; i.onerror = made; i.src = u; c.append(i); return c;
+}
+async function loadCovers() { for (const x of await dbAll('covers')) if (!bag(x.kind)[x.book] && x.blob) bag(x.kind)[x.book] = URL.createObjectURL(x.blob); if (!$('home').hidden) home(); }
+function dropCover(b, k = 'cover') { const m = bag(k); if (m[b.id]) URL.revokeObjectURL(m[b.id]); delete m[b.id]; return dbDel(k + '-' + b.id); }
+function home() {
+  closeCam(); book = ses = pend = cur = coverFor = picked = null; shots = []; show('home'); const L = db.books.filter(b => !tab || (tab === 'done') === !!b.done).sort((x, y) => when(y) > when(x) ? 1 : when(y) < when(x) ? -1 : 0), H = $('shelf'); H.textContent = '';
+  $('shelfInfo').textContent = db.books.length ? '책 ' + db.books.length + '권, 다 읽은 책 ' + db.books.filter(b => b.done).length + '권' : '아직 꽂힌 책이 없습니다. "책 추가"로 첫 책을 꽂아 보세요.';
+  $('tabs').hidden = !db.books.length; for (const t of document.querySelectorAll('[data-t]')) t.setAttribute('aria-pressed', t.dataset.t === tab);
+  const sp = db.view === 'spine'; H.className = sp ? 'spines' : ''; $('modes').hidden = !db.books.length; for (const t of document.querySelectorAll('[data-v]')) t.setAttribute('aria-pressed', t.dataset.v === (db.view || ''));
+  if (sp) { const W = H.clientWidth - 8; let r = null, w = 0; for (const b of L) { if (!r || w + thick(b) > W) { r = el('div', 'board'); H.append(r); w = 0; } const c = spine(b); c.onclick = () => detail(b); r.append(c); w += thick(b); } return; }
+  for (const b of L) { const c = el('button', 'bk'), n = count(b), st = el('div', 'stand'); st.append(cover(b)); c.append(st, el('span', 'nm', b.title), el('span', 'st', (b.done ? '다 읽음, ' : '') + '블럭 ' + n + '개')); c.onclick = () => detail(b); H.append(c); }
+}
+for (const t of document.querySelectorAll('[data-t]')) t.onclick = () => { tab = t.dataset.t; home(); };
+function adding(b) { show('add'); coverFor = b || null; $('addTitle').textContent = b ? '표지 찾기' : '책 추가'; $('start').hidden = !!b; $('hits').textContent = ''; $('keyBox').hidden = true; $('since').value = today(); $('title').value = b ? b.title : ''; $('author').value = b ? b.author || '' : ''; if (b) find(); }
+for (const t of document.querySelectorAll('[data-v]')) t.onclick = () => { db.view = t.dataset.v; put(); home(); };
+addEventListener('resize', () => { if (!$('home').hidden && db.view === 'spine') home(); });
+$('addBook').onclick = () => adding(); $('addBack').onclick = home;
+let one = null;
+function detail(b) {
+  one = b; show('bk'); $('bkCover').textContent = ''; $('bkCover').append(cover(b)); $('bkName').textContent = b.title; const open = b.sessions.find(s => !s.end);
+  $('bkInfo').textContent = [b.author, b.pub, b.done ? '다 읽음 ' + b.done : '읽는 중', '블럭 ' + count(b) + '개'].filter(Boolean).join(', ');
+  $('bkRead').textContent = open ? '이어서 읽기' : '다시 읽기'; $('bkDone').textContent = b.done ? '읽는 중으로' : '다 읽음'; $('cvDel').hidden = !covers[b.id] && !b.cover; const q = spine(b); q.disabled = true; q.style.opacity = 1; $('bkSpine').textContent = ''; $('bkSpine').append(q); $('spDel').hidden = !spines[b.id];
+  const L = $('bkLog'); L.textContent = ''; for (const s of b.sessions.filter(s => s.end)) { const k = el('button', '', s.start + (s.end !== s.start ? '~' + s.end : '') + ' 기록(블럭 ' + s.quotes.length + '개)'); k.onclick = async () => { book = b; ses = s; shots = await dbAll(s.id); out(); }; const r = el('div', 'row'); r.append(k); L.append(r); }
+  if (!L.children.length) L.append(el('p', 'dim', '"독서 종료"를 누르면 독서기록이 여기에 모입니다.'));
+}
+$('bkBack').onclick = home; $('bkRead').onclick = () => begin(one);
+$('bkDone').onclick = () => { one.done = one.done ? '' : today(); if (put()) detail(one); };
+$('bkDel').onclick = () => { const b = one; if (!confirm('"' + b.title + '"의 블럭 ' + count(b) + '개와 독서기록을 모두 지울까요?')) return; b.sessions.forEach(x => dbPurge(x.id)); dropCover(b); dropCover(b, 'spine'); db.books = db.books.filter(x => x !== b); put(); home(); };
+$('cvFind').onclick = () => adding(one); $('cvPick').onclick = () => $('cvFile').click();
+$('cvDel').onclick = async () => { const b = one; await dropCover(b); b.cover = ''; if (put()) detail(b); };
+$('spPick').onclick = () => $('spFile').click(); $('spDel').onclick = async () => { const b = one; await dropCover(b, 'spine'); detail(b); };
+for (const [i, kind] of [['cvFile', 'cover'], ['spFile', 'spine']]) $(i).onchange = async e => {
+  const f = e.target.files[0], b = one; e.target.value = ''; if (!f) return;
+  try {
+    const im = await bitmap(f), k = Math.min(1, 480 / Math.max(im.naturalWidth, im.naturalHeight)), c = el('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); await dropCover(b, kind); await dbPut({id: kind + '-' + b.id, ses: 'covers', kind, book: b.id, at: Date.now(), blob}); bag(kind)[b.id] = URL.createObjectURL(blob); if (one === b && !$('bk').hidden) detail(b);
+  } catch (x) { console.error(x); toast('사진을 열지 못했습니다.'); }
+};
+async function begin(b, fresh, since) {
+  book = b; ses = b.sessions.find(s => !s.end);
+  if (!ses) { ses = {id: uid(), start: since || today(), end: null, quotes: []}; b.sessions.push(ses); put(); }
+  shots = await dbAll(ses.id); si = 0; if (fresh) tocOpen(); else reading(); worker().catch(() => {}); run();
+}
+$('start').onclick = () => {
+  const t = $('title').value.trim(); if (!t) { $('title').focus(); return toast('책 제목을 적어 주세요.'); }
+  const a = $('author').value.trim(), P = picked && picked.title === t ? picked : {}; let b = db.books.find(x => x.title === t && (!a || !x.author || x.author === a)); const fresh = !b;
+  if (!b) { b = {id: uid(), title: t, author: a, sessions: []}; db.books.push(b); } if (P.cover) b.cover = P.cover; if (P.pub) b.pub = P.pub; if (P.isbn) b.isbn = P.isbn; b.done = '';
+  $('title').value = $('author').value = ''; begin(b, fresh, $('since').value);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+};
+
+/* 책 찾기: 적은 제목이나 ISBN만 카카오에 보낸다 */
+const KK = 'reading-kakao-key', getKey = () => { try { return localStorage.getItem(KK) || ''; } catch (e) { return ''; } };
+let findNo = 0;
+async function find() {
+  const q = $('title').value.trim(), H = $('hits'), me = ++findNo; H.textContent = ''; if (!q) { $('title').focus(); return toast('책 제목을 적어 주세요.'); }
+  if (/^https?:/i.test(q)) return H.append(el('p', '', '웹 주소로는 찾을 수 없습니다. 책 제목이나 ISBN을 적어 주세요.'));
+  const key = getKey(); $('keyBox').hidden = !!key; if (!key) return $('kkey').focus();
+  const n = q.replace(/[-\s]/g, ''), isbn = /^(97[89][0-9]{10}|[0-9]{9}[0-9Xx])$/.test(n); H.append(el('p', 'dim', '찾는 중입니다.'));
+  try {
+    const r = await fetch('https://dapi.kakao.com/v3/search/book?size=10&target=' + (isbn ? 'isbn' : 'title') + '&query=' + encodeURIComponent(isbn ? n : q), {headers: {Authorization: 'KakaoAK ' + key}}); if (me !== findNo) return; H.textContent = '';
+    if (r.status === 401 || r.status === 403) { $('keyBox').hidden = false; return H.append(el('p', '', '카카오가 키를 받아 주지 않았습니다. REST API 키가 맞는지 확인해 주세요.')); }
+    if (!r.ok) throw new Error('카카오 답 ' + r.status); const D = (await r.json()).documents || []; if (me !== findNo) return;
+    if (!D.length) return H.append(el('p', '', '찾지 못했습니다. 제목을 줄여서 다시 찾거나, 아래에 저자를 적고 바로 시작하세요.'));
+    for (const d of D) { const b = el('button', 'hit'), t = el('span'), a = (d.authors || []).join(', '); if (/^https:/.test(d.thumbnail || '')) { const i = el('img'); i.src = d.thumbnail; i.alt = ''; b.append(i); }
+      t.append(el('strong', '', d.title), el('span', 'dim', [a, d.publisher, (d.datetime || '').slice(0, 4)].filter(Boolean).join(', '))); b.append(t); b.onclick = () => { const cv = /^https:/.test(d.thumbnail || '') ? d.thumbnail : ''; H.textContent = '';
+        if (coverFor) { const k = coverFor; coverFor = null; if (!cv) toast('이 책은 카카오에 표지가 없습니다.'); else { dropCover(k); k.cover = cv; put(); } return detail(k); }
+        picked = {title: d.title, cover: cv, pub: d.publisher || '', isbn: (d.isbn || '').trim().split(' ').pop()}; $('title').value = d.title; $('author').value = a; $('start').click(); }; H.append(b); }
+  } catch (e) { if (me !== findNo) return; console.error(e); H.textContent = ''; H.append(el('p', '', '지금은 찾을 수 없습니다. 인터넷 연결을 확인하거나 제목과 저자를 직접 적고 시작하세요.')); }
+}
+$('find').onclick = find; $('title').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) find(); };
+$('keySave').onclick = () => { const k = $('kkey').value.trim(); if (!k) return $('kkey').focus(); try { localStorage.setItem(KK, k); } catch (e) { return toast('키를 저장하지 못했습니다.'); } $('kkey').value = ''; find(); };
+
+/* 구절 목록 */
+function reading() {
+  pend = cur = null; show('read'); $('choose').hidden = !shots.length; $('choose').textContent = '구간 고르기(사진 ' + shots.length + '장)'; $('bookName').textContent = book.title;
+  $('bookInfo').textContent = [book.author, '블럭 ' + ses.quotes.length + '개'].filter(Boolean).join(', ');
+  $('tocBtn').textContent = book.toc && book.toc.length ? '목차 ' + book.toc.length + '줄' : '목차 등록'; $('since2').value = ses.start; $('empty').hidden = ses.quotes.length > 0; let chNow = ''; const L = $('quotes'); L.textContent = '';
+  for (const [n, q] of ses.quotes.entries()) {
+    const ch = chapOf(q); if (ch !== chNow) { chNow = ch; if (book.toc && book.toc.length) L.append(el('div', 'chap', ch || '장을 모르는 블럭')); }
+    const li = el('li'); li.append(el('span', 'pg', q.p1 || ''), el('div', 'blk', '블럭 ' + (n + 1)), el('div', 'serif', q.text));
+    if (q.note) li.append(el('div', 'note', q.note));
+    const e = el('button', 'link', '고치기'), d = el('button', 'link', '지우기');
+    e.onclick = () => edit(q, 'read');
+    d.onclick = () => { if (confirm('이 구절을 지울까요?')) { ses.quotes = ses.quotes.filter(x => x !== q); put(); reading(); } };
+    li.append(e, d); L.append(li);
+  }
+}
+$('since2').onchange = () => { const v = $('since2').value; if (!v) { $('since2').value = ses.start; return; } ses.start = v; if (put()) toast('독서 시작일을 바꿨습니다.'); };
+$('toHome').onclick = home; $('toRead').onclick = reading; $('choose').onclick = () => view(si);
+$('typed').onclick = () => edit(null, 'read');
+$('pick').onclick = () => $('lib').click();
+
+/* 목차: 한 줄에 제목 하나. 줄 끝 숫자는 앞 줄보다 작지 않을 때만 쪽 번호로 본다 */
+const BIG = /^(제?[ ]*[0-9]+[ ]*[부편장]|part|chapter|프롤로그|에필로그|서문|서론|결론|머리말|들어가|나가|맺음|맺는|부록|감사|추천)/i;
+function tocParse(text) {
+  let last = 0; const o = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const l = raw.replace(/\s+/g, ' ').trim(); if (!l || /^(목차|차례|contents)$/i.test(l)) continue;
+    const m = l.match(/^(.*?[^\s.·…ㆍ_|,-])[\s.·…ㆍ_|,-]+([0-9]{1,4})(?:[ ]*쪽)?$/); let t = l, pg = null;
+    if (m && +m[2] >= last && +m[2] > 0 && +m[2] < 2000) { t = m[1]; pg = last = +m[2]; }
+    o.push({t, p: pg, big: BIG.test(t)});
+  }
+  if (!o.some(x => x.big)) o.forEach(x => x.big = true); return o;
+}
+const tocLine = x => x.t + (x.p ? ' ' + x.p : '');
+/* 장 이름: 직접 고른 것이 먼저이고, 없으면 쪽 번호로 찾는다 */
+const tocNames = () => { let top = ''; return (book.toc || []).map(x => { if (x.big) { top = x.t; return x.t; } return top ? top + ' / ' + x.t : x.t; }); };
+function chapOf(q) {
+  if (q.ch) return q.ch; const n = +q.p1; if (!n || !book.toc) return ''; let k = -1; book.toc.forEach((x, i) => { if (x.p && x.p <= n) k = i; }); return k < 0 ? '' : tocNames()[k];
+}
+function tocShow() {
+  const T = tocParse($('tocText').value), V = $('tocView'); V.textContent = ''; $('tocCount').hidden = !T.length; $('tocCount').textContent = '이렇게 저장됩니다(' + T.length + '줄, 쪽 번호 ' + T.filter(x => x.p).length + '개)';
+  for (const x of T) { const li = el('li', x.big ? '' : 'sub'); li.append(el('span', '', x.t), el('span', '', x.p ? x.p + '쪽' : '')); V.append(li); }
+}
+function tocOpen() {
+  show('toc'); $('tocBusy').hidden = true; $('tocSkip').textContent = book.toc ? '취소' : '건너뛰기'; const q = encodeURIComponent([book.title, book.author].filter(Boolean).join(' '));
+  $('aladin').href = 'https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Book&SearchWord=' + q; $('kyobo').href = 'https://search.kyobobook.co.kr/search?keyword=' + q;
+  $('tocText').value = (book.toc || []).map(tocLine).join(NL); tocShow();
+}
+$('tocBtn').onclick = tocOpen; $('tocText').oninput = tocShow; $('tocSkip').onclick = () => reading();
+$('tocSave').onclick = () => { book.toc = tocParse($('tocText').value); const N = new Set(tocNames()); for (const x of book.sessions) for (const q of x.quotes) if (q.ch && !N.has(q.ch)) q.ch = ''; if (put()) reading(); };
+$('tocCam').onclick = () => $('tocCamF').click(); $('tocPick').onclick = () => $('tocLibF').click();
+for (const i of ['tocCamF', 'tocLibF']) $(i).onchange = async e => {
+  const F = [...e.target.files], B = $('tocBusy'), me = book; e.target.value = ''; if (!F.length) return; $('tocSave').disabled = true; B.hidden = false; let bad = 0;
+  for (const [n, f] of F.entries()) {
+    B.textContent = '목차를 읽는 중입니다. ' + (n + 1) + ' / ' + F.length + '장';
+    try {
+      const im = await bitmap(f), k = Math.min(1, 2200 / Math.max(im.naturalWidth, im.naturalHeight)), c = el('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const w = await worker(), f2 = undot(flatten(c)), L = ((await w.recognize(f2)).data.lines || []).filter(l => (l.text.match(/[가-힣A-Za-z]/g) || []).length >= 2), R = [];
+      for (const l of L) R.push(await tocRow(f2, l)); if (book !== me || $('toc').hidden) return;
+      $('tocText').value = [$('tocText').value.trim(), ...R.filter(Boolean)].filter(Boolean).join(NL); tocShow();
+    } catch (x) { console.error(x); bad++; }
+    finally { $('tocSave').disabled = false; }
+  }
+  B.textContent = bad ? '읽지 못한 사진이 ' + bad + '장 있습니다. 인터넷 연결을 확인해 주세요.' : '다 읽었습니다. 틀린 글자와 쪽 번호를 확인해 주세요.';
+};
+/* 제목과 쪽 번호 사이의 점선은 인식을 망친다. 한 줄에 작은 점이 여럿 늘어선 것만 지운다 */
+function undot(c) {
+  const w = c.width, h = c.height, g = c.getContext('2d', {willReadFrequently: true}), a = g.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h), st = [], B = [];
+  for (let i = 0; i < on.length; i++) on[i] = a[4 * i] < 170 ? 1 : 0;
+  for (let i = 0; i < on.length; i++) { if (!on[i]) continue; on[i] = 0; st.push(i); let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    while (st.length) { const k = st.pop(), x = k % w, y = (k - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && on[Y * w + X]) { on[Y * w + X] = 0; st.push(Y * w + X); } } }
+    B.push({x0, x1, y0, y1, s: Math.max(x1 - x0, y1 - y0) + 1, y: (y0 + y1) / 2, x: (x0 + x1) / 2}); }
+  const big = B.map(b => b.s).filter(v => v > 12).sort((x, y) => x - y), m = big[big.length >> 1] || 0; if (!m) return c;
+  const D = B.filter(b => b.s <= .4 * m && b.s >= 2).sort((x, y) => x.y - y.y); g.fillStyle = '#fff';
+  D.forEach((b, i) => { let n = 0; for (const d of [-1, 1]) for (let k = i + d; D[k] && Math.abs(D[k].y - b.y) < .2 * m; k += d) if (Math.abs(D[k].x - b.x) < 4 * m) n++; if (n >= 5) g.fillRect(b.x0 - 2, b.y0 - 2, b.x1 - b.x0 + 5, b.y1 - b.y0 + 5); });
+  return c;
+}
+/* 목차 한 줄: 점선을 걷어내고 줄 끝 쪽 번호는 숫자 전용 인식기로 한 번 더 읽는다 */
+async function tocRow(f, l) {
+  const W = group(l).map(w => ({t: w.text.trim(), b: w.bbox})); let e = W.length - 1; while (e > 0 && !/[0-9A-Za-z가-힣]/.test(W[e].t)) e--; if (e < 0) return '';
+  const tail = W[e].t.match(/^(.*?)[.·…ㆍ\s]*([0-9]{1,4})[.·…]*$/), dots = x => x.replace(/[.·…ㆍ]{2,}.*$/, ''); if (!tail || e === 0) return dots(W.map(w => w.t).join(' ')).trim();
+  const n = tail[1] ? tail[2] : await digits(f, {noLine: {...W[e].b}, no: tail[2]}); return (dots([...W.slice(0, e).map(w => w.t), tail[1]].join(' ')).replace(/[\s.·…ㆍ_-]+$/, '') + ' ' + n).trim();
+}
+
+/* 사진 보관: 독서기록을 만든 뒤 지울 때까지 이 기기 안에만 둔다 */
+let idb = null;
+const store = m => (idb || (idb = new Promise((ok, no) => { const r = indexedDB.open('reading-shots', 1); r.onupgradeneeded = () => r.result.createObjectStore('shots', {keyPath: 'id'}).createIndex('ses', 'ses'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }))).then(d => d.transaction('shots', m).objectStore('shots'));
+const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const dbPut = s => store('readwrite').then(o => req(o.put(s))).catch(e => { console.error(e); toast('사진을 보관하지 못했습니다. 앱을 닫기 전에 구간을 골라 주세요.'); });
+const dbDel = id => store('readwrite').then(o => req(o.delete(id))).catch(console.error);
+const dbAll = id => store('readonly').then(o => req(o.index('ses').getAll(id))).then(a => a.sort((x, y) => x.at - y.at).map(x => x.state === 'busy' ? {...x, state: 'wait'} : x)).catch(e => { console.error(e); return []; });
+async function dbPurge(id) { for (const s of await dbAll(id)) await dbDel(s.id); }
+
+/* 연달아 찍기 */
+let stream = null;
+function closeCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('live').hidden = true; }
+$('shoot').onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('cam').click();
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 3840}, height: {ideal: 2160}}}); }
+  catch (e) { console.warn(e); return toast('카메라를 열지 못했습니다. 사진첩에서 여러 장을 골라 주세요.'); }
+  $('video').srcObject = stream; $('shotCount').textContent = shots.length + '장'; $('live').hidden = false;
+};
+$('snap').onclick = () => { const v = $('video'); if (!v.videoWidth) return; $('live').classList.add('flash'); setTimeout(() => $('live').classList.remove('flash'), 120); addShot(v, v.videoWidth, v.videoHeight); };
+$('liveDone').onclick = () => { closeCam(); if (shots.length) view(firstNew()); };
+let lastAt = 0;
+async function addShot(src, w, h) {
+  const k = Math.min(1, 2200 / Math.max(w, h)), c = el('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  const s = {id: uid(), ses: ses.id, at: lastAt = Math.max(Date.now(), lastAt + 1), w: c.width, h: c.height, state: 'wait', words: [], no: '', crop: null, blob: null}; shots.push(s); $('shotCount').textContent = shots.length + '장';
+  s.blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9)); await dbPut(s); run(); return s;
+}
+for (const i of ['cam', 'lib']) $(i).onchange = async e => {
+  const F = [...e.target.files]; e.target.value = ''; if (!F.length) return; let n = 0;
+  for (const f of F) { const url = URL.createObjectURL(f), im = new Image(); im.src = url; try { await im.decode(); await addShot(im, im.naturalWidth, im.naturalHeight); n++; } catch (x) { console.error(x); } URL.revokeObjectURL(url); }
+  if (n < F.length) toast('열지 못한 사진이 ' + (F.length - n) + '장 있습니다.'); if (n) view(shots.length - n);
+};
+const firstNew = () => { const u = new Set(ses.quotes.flatMap(q => q.a ? [q.a[0], q.b[0]] : [])); const i = shots.findIndex(s => !u.has(s.id)); return i < 0 ? 0 : i; };
+
+/* 문자인식 */
+let wk = null, prog = () => {};
+function worker() {
+  return wk || (wk = (async () => {
+    if (!window.Tesseract) await new Promise((ok, no) => { const s = el('script'); s.src = OCR; s.onload = ok; s.onerror = () => no(new Error('문자인식 프로그램을 받지 못했습니다')); document.head.append(s); });
+    const w = await Tesseract.createWorker('kor', 1, {logger: m => prog(m)}); await w.setParameters({preserve_interword_spaces: '1', tessedit_pageseg_mode: '6'}); return w;
+  })().catch(e => { wk = null; throw e; }));
+}
+/* 사진을 흐리게 줄인 것으로 나눠 그림자를 없앤다(사파리에는 canvas filter가 없어 직접 흐린다) */
+function flatten(src) {
+  const w = src.width, h = src.height, s = 16, sw = Math.ceil(w / s), sh = Math.ceil(h / s);
+  const b = el('canvas'); b.width = sw; b.height = sh; const bx = b.getContext('2d', {willReadFrequently: true}); bx.drawImage(src, 0, 0, sw, sh);
+  const bi = bx.getImageData(0, 0, sw, sh); let g = new Float32Array(sw * sh);
+  for (let i = 0; i < g.length; i++) g[i] = .3 * bi.data[4 * i] + .59 * bi.data[4 * i + 1] + .11 * bi.data[4 * i + 2];
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 0], [0, 1]]) { const o = new Float32Array(g.length);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { let t = 0, n = 0; for (let k = -4; k <= 4; k++) { const X = x + k * dx, Y = y + k * dy; if (X >= 0 && Y >= 0 && X < sw && Y < sh) { t += g[Y * sw + X]; n++; } } o[y * sw + x] = t / n; } g = o; }
+  const c = el('canvas'); c.width = w; c.height = h; const cx = c.getContext('2d', {willReadFrequently: true}); cx.drawImage(src, 0, 0);
+  for (const [x, y, t] of [[1, 0, .5], [0, 1, 1 / 3], [1, 1, .25]]) { cx.globalAlpha = t; cx.drawImage(src, x, y); } cx.globalAlpha = 1;
+  const im = cx.getImageData(0, 0, w, h), a = im.data;
+  for (let y = 0; y < h; y++) { const fy = Math.min(sh - 1.001, Math.max(0, (y + .5) / s - .5)), y0 = fy | 0, ty = fy - y0, y1 = Math.min(sh - 1, y0 + 1);
+    for (let x = 0; x < w; x++) { const fx = Math.min(sw - 1.001, Math.max(0, (x + .5) / s - .5)), x0 = fx | 0, tx = fx - x0, x1 = Math.min(sw - 1, x0 + 1);
+      const q = (g[y0 * sw + x0] * (1 - tx) + g[y0 * sw + x1] * tx) * (1 - ty) + (g[y1 * sw + x0] * (1 - tx) + g[y1 * sw + x1] * tx) * ty + 1;
+      const i = 4 * (y * w + x), v = ((.3 * a[i] + .59 * a[i + 1] + .11 * a[i + 2]) / q - .45) * 510; a[i] = a[i + 1] = a[i + 2] = v < 0 ? 0 : v > 255 ? 255 : v; } }
+  cx.putImageData(im, 0, 0); return c;
+}
+const bitmap = async b => { const u = URL.createObjectURL(b), im = new Image(); im.src = u; try { await im.decode(); } finally { URL.revokeObjectURL(u); } return im; };
+/* 찍는 동안 뒤에서 한 장씩 읽는다. 보고 있는 사진을 먼저 읽는다 */
+let running = false;
+async function run() {
+  if (running) return; running = true;
+  try { for (;;) { const me = ses, s = [shots[si], ...shots].find(x => x && x.state === 'wait' && x.blob); if (!s) break; await scan(s); if (ses === me && shots.includes(s)) { dbPut(s); if (shots[si] === s) ui(); } } }
+  finally { running = false; }
+}
+async function scan(s) {
+  s.state = 'busy'; if (shots[si] === s) ui();
+  try {
+    const w = await worker(), im = await bitmap(s.blob), r = s.crop || {x: 0, y: 0, w: s.w, h: s.h}, c = el('canvas'); c.width = r.w; c.height = r.h; c.getContext('2d').drawImage(im, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    prog = m => { if (m.status === 'recognizing text' && shots[si] === s && !$('page').hidden) $('guide').textContent = '글자를 읽는 중입니다. ' + Math.round(100 * m.progress) + '%'; };
+    const f = flatten(c), d = (await w.recognize(f)).data, p = {c, words: [], no: '', noLine: null}; parse(p, d.lines || []);
+    if (p.noLine) p.no = await digits(f, p);
+    for (const x of p.words) x.b = {x0: x.b.x0 + r.x, x1: x.b.x1 + r.x, y0: x.b.y0 + r.y, y1: x.b.y1 + r.y};
+    s.words = p.words; if (p.no && !s.typed) setNo(s, p.no); s.state = 'ok';
+  } catch (e) { console.error(e); s.state = 'fail'; } finally { prog = () => {}; }
+}
+/* 인식기는 한글 낱말을 글자마다 쪼개기도 한다. 줄 글의 띄어쓰기에 맞춰 다시 묶는다 */
+function group(l) {
+  const T = l.text.trim().split(/\s+/), raw = l.words.filter(x => x.text.trim()), o = []; let k = 0, g = null, left = '';
+  for (const w of raw) { const t = w.text.replace(/\s/g, '');
+    if (!g) { if (k >= T.length) return raw; left = T[k++]; g = {text: '', bbox: {...w.bbox}}; }
+    if (!left.startsWith(t)) return raw;
+    left = left.slice(t.length); g.text += t; const b = g.bbox, n = w.bbox; b.x0 = Math.min(b.x0, n.x0); b.y0 = Math.min(b.y0, n.y0); b.x1 = Math.max(b.x1, n.x1); b.y1 = Math.max(b.y1, n.y1);
+    if (!left) { o.push(g); g = null; } }
+  return g ? raw : o;
+}
+function parse(p, lines) {
+  const L = lines.filter(l => l.confidence >= 30).map(l => ({b: l.bbox, w: group(l)})).filter(l => l.w.length), H = p.c.height;
+  const mid = l => (l.b.y0 + l.b.y1) / 2, gap = L.slice(1).map((l, i) => mid(l) - mid(L[i])).filter(g => g > 0).sort((a, b) => a - b), m = gap[gap.length >> 1] || 0;
+  L.forEach((l, i) => {
+    const t = l.w.map(w => w.text).join(' '), y = mid(l) / H, edge = y < .14 || y > .84, only = t.match(/^[^0-9]{0,3}([0-9]{1,4})[^0-9]{0,3}$/), side = t.match(/^([0-9]{1,4})[ ]|[ ]([0-9]{1,4})$/);
+    if (edge && only) { l.meta = true; p.no = only[1]; p.noLine = l.b; }
+    else if (edge && side && (i === 0 || i === L.length - 1)) { l.meta = true; if (!p.no) p.no = side[1] || side[2]; }
+    else if (i === 0 && y < .14 && L[1] && mid(L[1]) - mid(l) > 1.35 * m) l.meta = true;
+    l.w.forEach(w => p.words.push({t: w.text.trim(), b: w.bbox, line: i, meta: !!l.meta}));
+  });
+}
+/* 쪽 번호 자리만 키워 숫자에 강한 영문 자료로 다시 읽는다 */
+let nk = null;
+const numWorker = () => nk || (nk = Tesseract.createWorker('eng', 1).then(async w => { await w.setParameters({tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7'}); return w; }).catch(e => { nk = null; throw e; }));
+async function digits(f, p) {
+  const b = p.noLine, h = b.y1 - b.y0, x = Math.max(0, b.x0 - 2 * h), y = Math.max(0, b.y0 - h * .6), W = Math.min(f.width - x, b.x1 - b.x0 + 4 * h), H = Math.min(f.height - y, h * 2.2), c = el('canvas');
+  c.width = W * 2; c.height = H * 2; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(f, x, y, W, H, 0, 0, c.width, c.height);
+  try { const d = (await (await numWorker()).recognize(c)).data, t = d.text.trim(); return /^[0-9]{1,4}$/.test(t) && d.confidence >= 60 ? t : p.no; } catch (e) { console.warn(e); return p.no; }
+}
+
+/* 사진 넘기며 출발과 도착 누르기. 자리는 [사진 id, 단어 순서]로 적는다 */
+const ix = id => shots.findIndex(s => s.id === id), pos = r => ix(r[0]) * 1e5 + r[1], word = r => shots[ix(r[0])].words[r[1]];
+const placed = q => q.a && ix(q.a[0]) >= 0 && ix(q.b[0]) >= 0;
+let seen = null;
+async function view(i) {
+  if (!shots.length) return reading(); const old = shots[si]; si = Math.max(0, Math.min(shots.length - 1, i)); if ($('page').hidden || old !== shots[si]) cur = null; show('page');
+  const s = shots[si]; seen = s.id; for (const n of ['photo', 'over']) { $(n).width = s.w; $(n).height = s.h; } ui(); run(); if (!s.blob) return; const im = await bitmap(s.blob); if (seen === s.id) $('photo').getContext('2d').drawImage(im, 0, 0, s.w, s.h);
+}
+$('prev').onclick = () => view(si - 1); $('nextShot').onclick = () => view(si + 1);
+$('bigBtn').onclick = () => { $('bigBtn').textContent = $('stage').classList.toggle('big') ? '한눈에 보기' : '크게 보기'; };
+function setNo(s, v) { s.no = v; for (const q of ses.quotes) if (q.a) { if (q.a[0] === s.id) q.p1 = v; if (q.b[0] === s.id) q.p2 = q.b[0] === q.a[0] ? '' : v; } put(); }
+$('no').oninput = () => { const s = shots[si]; s.typed = true; setNo(s, $('no').value.trim()); dbPut(s); };
+$('dropShot').onclick = () => { if (!confirm('이 사진을 지울까요? 저장한 구절은 남습니다.')) return; const s = shots[si]; if (pend && pend[0] === s.id) pend = null; cur = null; loosen(s); shots.splice(si, 1); dbDel(s.id); view(si); };
+function loosen(s) { for (const q of ses.quotes) if (q.a && (q.a[0] === s.id || q.b[0] === s.id)) { delete q.a; delete q.b; delete q.tokens; } put(); }
+function ui() {
+  const s = shots[si]; if (!s || $('page').hidden) return; const left = shots.filter(x => x.state === 'wait' || x.state === 'busy').length, a = cur ? cur.a : pend;
+  $('where').textContent = (si + 1) + ' / ' + shots.length; $('prev').disabled = !si; $('nextShot').disabled = si === shots.length - 1; if (document.activeElement !== $('no')) $('no').value = s.no;
+  $('cropBtn').textContent = s.crop ? '자르기 취소' : '읽을 곳만 자르기';
+  $('guide').textContent = s.state === 'wait' || s.state === 'busy' ? '글자를 읽는 중입니다. 남은 사진 ' + left + '장' : s.state === 'fail' ? '글자를 읽지 못했습니다. 인터넷 연결을 확인하고 사진을 누르면 다시 읽습니다.' : !s.words.length ? '글자를 찾지 못했습니다. 밝은 곳에서 다시 찍어 주세요.' : cur ? '블럭 ' + (ses.quotes.indexOf(cur) + 1) + ' 저장' + (chapOf(cur) ? ': ' + chapOf(cur) : '했습니다. 다음 출발 단어를 누르세요.') : pend ? '도착 단어를 누르세요. 다음 쪽으로 이어지면 사진을 넘기세요.' : '블럭 ' + (ses.quotes.length + 1) + '의 출발 단어를 누르세요.';
+  $('stops').hidden = !a; $('stopB').hidden = !cur; $('active').hidden = !cur; $('reset').hidden = !pend;
+  for (const b of document.querySelectorAll('[data-m]')) b.disabled = !!(cur && cur.manual);
+  if (cur) { if (document.activeElement !== $('note')) $('note').value = cur.note || ''; preview(); }
+  const S = $('chapSel'); S.hidden = !cur || !(book.toc && book.toc.length);
+  if (!S.hidden && document.activeElement !== S) { const a = chapOf({...cur, ch: ''}); S.textContent = ''; S.append(new Option(a ? '쪽 번호로 찾은 장: ' + a : '장 고르기', '')); for (const n of tocNames()) S.append(new Option(n, n)); S.value = cur.ch || ''; }
+  chips(); paint();
+}
+$('chapSel').onchange = () => { if (cur) { cur.ch = $('chapSel').value; put(); ui(); } };
+/* 모든 쪽의 블럭을 한 줄에 모은다. 누르면 그 쪽 그 자리로 간다 */
+let chipOn = null;
+function chips() {
+  const C = $('chips'); C.textContent = ''; C.hidden = !ses.quotes.length; let on = null;
+  ses.quotes.forEach((q, i) => { const b = el('button', q === cur ? 'on' : '', '블럭 ' + (i + 1) + (span(q) ? ' (' + span(q) + '쪽)' : '')); b.setAttribute('aria-pressed', q === cur); b.onclick = () => jump(q); C.append(b); if (q === cur) on = b; });
+  if (on) C.scrollLeft = on.offsetLeft - C.offsetLeft - 40; else if (chipOn) C.scrollLeft = C.scrollWidth; chipOn = cur;
+}
+function jump(q) {
+  if (!placed(q)) return edit(q, 'page'); pend = null; view(ix(q.a[0])); cur = q; ui();
+  const r = $('over').getBoundingClientRect(), y = r.top + word(q.a).b.y0 * r.height / shots[si].h; scrollBy({top: y - innerHeight * .2});
+}
+function paint(rect) {
+  const s = shots[si], g = $('over').getContext('2d'), n = s.w / 380, me = i => si * 1e5 + i; g.clearRect(0, 0, s.w, s.h);
+  const band = (a, b, c) => { g.fillStyle = c; s.words.forEach((w, i) => { if (me(i) < a || me(i) > b || (w.meta && me(i) !== a && me(i) !== b)) return; g.fillRect(w.b.x0 - 3, w.b.y0 - 5, w.b.x1 - w.b.x0 + 6, w.b.y1 - w.b.y0 + 10); }); };
+  for (const q of ses.quotes) if (placed(q)) band(pos(q.a), pos(q.b), q === cur ? 'rgba(194,63,53,.26)' : 'rgba(173,166,155,.4)');
+  const dot = (r, end) => { if (r[0] !== s.id) return; const b = word(r).b; g.beginPath(); g.arc(end ? b.x1 + 4 : b.x0 - 4, end ? b.y1 + 4 : b.y0 - 4, 7 * n, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3.5 * n; g.strokeStyle = end ? '#4c4544' : '#c23f35'; g.stroke(); };
+  if (pend) { band(pos(pend), pos(pend), 'rgba(194,63,53,.26)'); dot(pend); } if (cur) dot(cur.b, true);
+  ses.quotes.forEach((q, i) => { if (!placed(q) || ix(q.a[0]) > si || ix(q.b[0]) < si) return; const w = q.a[0] === s.id ? word(q.a) : s.words.find(w => !w.meta); if (!w) return;
+    const x = Math.max(11 * n, w.b.x0 - 5 * n), y = Math.max(11 * n, w.b.y0 - 5 * n); g.beginPath(); g.arc(x, y, 10 * n, 0, 7); g.fillStyle = q === cur ? '#c23f35' : '#4c4544'; g.fill(); g.lineWidth = 1.5 * n; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = '#fff'; g.font = '700 ' + 12 * n + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, x, y + n * .5); });
+  const r = rect || s.crop; if (r) { g.strokeStyle = '#c23f35'; g.lineWidth = 2.5 * n; g.strokeRect(r.x, r.y, r.w, r.h); }
+}
+const at = e => { const r = $('over').getBoundingClientRect(), s = shots[si]; return [(e.clientX - r.left) * s.w / r.width, (e.clientY - r.top) * s.h / r.height]; };
+let skip = false;
+$('over').onclick = e => {
+  const s = shots[si]; if (skip || $('stage').classList.contains('crop')) return; if (s.state === 'fail') { s.state = 'wait'; ui(); return run(); } if (s.state !== 'ok' || !s.words.length) return;
+  const [x, y] = at(e); let i = 0, best = 1e9;
+  s.words.forEach((w, k) => { const dx = Math.max(w.b.x0 - x, 0, x - w.b.x1), dy = Math.max(w.b.y0 - y, 0, y - w.b.y1), d = dx + 2.5 * dy; if (d < best) { best = d; i = k; } });
+  const r = [s.id, i], P = pos(r);
+  if (!pend) { const q = ses.quotes.find(q => placed(q) && q !== cur && P >= pos(q.a) && P <= pos(q.b)); if (q) cur = q; else { cur = null; pend = r; } return ui(); }
+  if (P < pos(pend)) { pend = r; return ui(); }
+  if (shots.slice(ix(pend[0]), si).some(z => z.state === 'wait' || z.state === 'busy')) return toast('앞 사진의 글자를 아직 읽는 중입니다. 잠시 뒤 다시 눌러 주세요.');
+  const q = {id: uid(), at: new Date().toISOString(), a: pend, b: r, note: ''}; pend = null; fill(q); ses.quotes.push(q); order(); if (book.toc && book.toc.length && !book.toc.some(x => x.p)) { const k = ses.quotes.indexOf(q); q.ch = k ? ses.quotes[k - 1].ch || '' : ''; } cur = q; put(); ui();
+};
+function fill(q) { q.tokens = pick(q.a, q.b); q.text = join(q.tokens); q.p1 = shots[ix(q.a[0])].no; q.p2 = q.a[0] === q.b[0] ? '' : shots[ix(q.b[0])].no; }
+/* 누른 차례가 아니라 책의 차례로 놓는다 */
+function order() { const L = ses.quotes.filter(placed).sort((x, y) => pos(x.a) - pos(y.a)); let k = 0; ses.quotes = ses.quotes.map(q => placed(q) ? L[k++] : q); }
+for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => {
+  const [k, d] = b.dataset.m.split(','), r = cur ? cur[k] : pend, v = [r[0], r[1] + +d], n = shots[ix(r[0])].words.length; if (v[1] < 0 || v[1] >= n) return;
+  if (!cur) pend = v; else { if (k === 'a' ? pos(v) > pos(cur.b) : pos(v) < pos(cur.a)) return; cur[k] = v; fill(cur); order(); put(); } ui();
+};
+$('reset').onclick = () => { pend = null; ui(); };
+$('undo').onclick = () => { if (cur.note && !confirm('적은 생각도 함께 지울까요?')) return; ses.quotes = ses.quotes.filter(q => q !== cur); cur = null; put(); ui(); };
+$('note').oninput = () => { if (cur) { cur.note = $('note').value; put(); } };
+$('fix').onclick = () => edit(cur, 'page');
+
+/* 읽을 곳 자르기 */
+let cr = null;
+$('cropBtn').onclick = () => { const s = shots[si]; if (s.state === 'busy') return toast('글자를 다 읽은 뒤에 잘라 주세요.'); if (s.crop) return recrop(s, null); $('stage').classList.add('crop'); $('guide').textContent = '읽을 곳을 손가락으로 끌어 네모로 감싸세요.'; };
+function recrop(s, r) { if (pend && pend[0] === s.id) pend = null; cur = null; loosen(s); s.crop = r; s.words = []; s.state = 'wait'; ui(); run(); }
+$('over').onpointerdown = e => { if (!$('stage').classList.contains('crop')) return; cr = at(e); $('over').setPointerCapture(e.pointerId); };
+const box = e => { const [x, y] = at(e), s = shots[si], C = (v, m) => Math.round(Math.min(m, Math.max(0, v))), x0 = C(Math.min(x, cr[0]), s.w), y0 = C(Math.min(y, cr[1]), s.h); return {x: x0, y: y0, w: C(Math.max(x, cr[0]), s.w) - x0, h: C(Math.max(y, cr[1]), s.h) - y0}; };
+$('over').onpointermove = e => { if (cr) paint(box(e)); };
+$('over').onpointercancel = () => { cr = null; };
+$('over').onpointerup = e => { if (!cr) return; const r = box(e); cr = null; $('stage').classList.remove('crop'); skip = true; setTimeout(() => skip = false, 60); if (r.w < 80 || r.h < 40) { ui(); return toast('너무 작습니다. 다시 잘라 주세요.'); } recrop(shots[si], r); };
+
+/* 줄이 바뀐 자리: 조사나 어미로 끝나면 띄우고 아니면 붙인다 */
+function gapOf(w) {
+  const c = w.slice(-1); if (/[^가-힣]/.test(c)) return ' ';
+  if (w.length === 1) return '그이저한두세네몇더또못안잘왜내제첫각및곧꼭'.includes(c) ? ' ' : '';
+  if ('은는을를의에와과도며고면서로한던된할이가만게'.includes(c)) return ' ';
+  return w.length > 2 && '지다해히들'.includes(c) ? ' ' : '';
+}
+function pick(a, b) {
+  const o = []; let last = null; const A = pos(a), B = pos(b);
+  for (let k = ix(a[0]); k <= ix(b[0]); k++) shots[k].words.forEach((w, i) => { const P = k * 1e5 + i; if (P < A || P > B || (w.meta && P !== A && P !== B)) return;
+    const key = k + '/' + w.line; o.push({t: w.t, j: last && last.key !== key ? gapOf(last.t) : null}); last = {t: w.t, key}; });
+  return o;
+}
+const join = T => T.map((k, i) => (i ? (k.j == null ? ' ' : k.j) : '') + k.t).join('');
+function preview() {
+  const P = $('preview'), q = cur; P.textContent = ''; if (q.manual) { P.textContent = q.text; return; }
+  q.tokens.forEach((k, i) => { if (i && k.j == null) P.append(' '); if (i && k.j != null) { const b = el('button', 'joint', k.j ? '띄움' : '붙임'); b.title = '줄이 바뀐 자리의 띄어쓰기'; b.onclick = () => { k.j = k.j ? '' : ' '; q.text = join(q.tokens); put(); preview(); }; P.append(b); } P.append(k.t); });
+}
+
+/* 직접 적기와 고치기 */
+function edit(q, from) { form = {q, from}; show('edit'); $('text').value = q ? q.text : ''; $('p1').value = q ? q.p1 : ''; $('p2').value = q ? q.p2 : ''; $('note2').value = q ? q.note : ''; $('text').focus(); }
+const back = () => { const f = form; form = null; if (f.from === 'page') { show('page'); ui(); } else reading(); };
+$('cancel').onclick = back;
+$('save').onclick = () => {
+  const text = $('text').value.trim(); if (!text) return toast('구절이 비어 있습니다.'); const v = {text, p1: $('p1').value.trim(), p2: $('p2').value.trim(), note: $('note2').value.trim()};
+  if (form.q) { if (text !== form.q.text) form.q.manual = true; Object.assign(form.q, v); } else ses.quotes.push({id: uid(), at: new Date().toISOString(), manual: true, ...v});
+  if (put()) back();
+};
+
+/* 독서기록 */
+function markdown() {
+  const n = ses.quotes.flatMap(q => [q.p1, q.p2]).map(Number).filter(x => x > 0), lo = Math.min(...n), hi = Math.max(...n);
+  const o = ['# ' + book.title, '', '- 저자: ' + (book.author || ''), '- 독서 시작일: ' + ses.start, '- 독서 종료일: ' + (ses.end || ''), '- 읽은 쪽: ' + (n.length ? (lo === hi ? lo : lo + '~' + hi) : ''), ''];
+  const T = book.toc || []; let now = ''; if (T.length) o.push('## 목차', '', ...T.map(x => (x.big ? '- ' : '    - ') + x.t + (x.p ? ' (' + x.p + '쪽)' : '')), ''); o.push('## 인용과 생각', '');
+  for (const [i, q] of ses.quotes.entries()) { const ch = chapOf(q); if (T.length && (ch !== now || !i)) o.push('### ' + (ch || '장을 모르는 블럭'), ''); now = ch; o.push((T.length ? '#### ' : '### ') + '블럭 ' + (i + 1), '', ...q.text.split(NL).map(l => ('> ' + l).trimEnd()), '', ...(span(q) ? [span(q) + '쪽', ''] : []), '내 생각: ' + (q.note || ''), ''); }
+  o.push('## 이 책에 대한 내 글', '', ''); return o.join(NL);
+}
+const fname = () => (book.title.replace(/[^0-9A-Za-z가-힣 ]/g, '').trim().replace(/ +/g, '_') || '책') + '_독서기록_' + ses.start.replace(/-/g, '');
+function out() { show('out'); $('md').textContent = markdown(); $('purge').hidden = !shots.length; $('purge').textContent = '이 기록의 사진 ' + shots.length + '장 지우기'; }
+$('purge').onclick = async () => { if (!confirm('사진을 지울까요? 독서기록은 남습니다.')) return; await dbPurge(ses.id); shots = []; out(); };
+$('reopen').onclick = () => { const o = book.sessions.find(x => !x.end); if (o && o !== ses) return toast('진행 중인 독서가 있습니다. 그 독서를 먼저 종료해 주세요.'); ses.end = null; put(); si = 0; reading(); run(); };
+$('finish').onclick = $('finish2').onclick = () => { if (!ses.quotes.length) return toast('모은 구절이 없습니다.'); ses.end = today(); put(); out(); };
+$('outBack').onclick = home;
+const file = () => new File([markdown()], fname() + '.md', {type: 'text/markdown'});
+$('down').onclick = () => { const a = el('a'); a.href = URL.createObjectURL(file()); a.download = fname() + '.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(markdown()); toast('복사했습니다.'); } catch (e) { getSelection().selectAllChildren($('md')); toast(document.execCommand('copy') ? '복사했습니다.' : '글을 길게 눌러 복사해 주세요.'); } };
+$('share').onclick = async () => { const f = file(); try { if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f]}); else if (navigator.share) await navigator.share({title: book.title, text: markdown()}); else $('copy').click(); } catch (e) { if (e.name !== 'AbortError') toast('공유하지 못했습니다. 복사를 써 주세요.'); } };
+$('obs').onclick = () => { location.href = 'obsidian://new?name=' + encodeURIComponent(fname()) + '&content=' + encodeURIComponent(markdown()); };
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+home(); loadCovers();
+</script>
+</body>
+</html>
