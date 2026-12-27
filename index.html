@@ -124,7 +124,9 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
   <div class="top"><button class="link" id="addBack">책꽂이로</button></div>
   <h1 id="addTitle">책 추가</h1>
   <div class="card">
-    <label for="title" style="margin-top:0">책 제목이나 ISBN</label><input id="title" autocomplete="off" enterkeyhint="search">
+    <div class="row" style="margin-top:0"><button class="main grow" id="scan">바코드 찍기</button></div>
+    <p class="dim" id="scanInfo" aria-live="polite">뒤표지의 바코드를 찍으면 책 정보가 채워집니다. 사진은 밖으로 보내지 않습니다.</p>
+    <label for="title">책 제목이나 ISBN</label><input id="title" autocomplete="off" enterkeyhint="search">
     <div class="row"><button class="dark grow" id="find">책 찾기</button></div>
     <div id="keyBox" hidden>
       <p class="dim">책 찾기는 카카오의 무료 키가 있어야 합니다. <a href="https://developers.kakao.com/console/app" target="_blank" rel="noopener noreferrer">카카오 개발자 사이트</a>에서 앱을 만들고 "REST API 키"를 복사해 붙이세요. 이 기기에만 저장됩니다.</p>
@@ -223,6 +225,7 @@ pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:14px;
 <input type="file" id="lib" accept="image/*" multiple hidden>
 <input type="file" id="tocCamF" accept="image/*" capture="environment" hidden>
 <input type="file" id="tocLibF" accept="image/*" multiple hidden>
+<input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
 <input type="file" id="cvFile" accept="image/*" hidden>
 <input type="file" id="spFile" accept="image/*" hidden>
 <div id="toast" role="status" hidden></div>
@@ -271,7 +274,7 @@ function home() {
   for (const b of L) { const c = el('button', 'bk'), n = count(b), st = el('div', 'stand'); st.append(cover(b)); c.append(st, el('span', 'nm', b.title), el('span', 'st', (b.done ? '다 읽음, ' : '') + '블럭 ' + n + '개')); c.onclick = () => detail(b); H.append(c); }
 }
 for (const t of document.querySelectorAll('[data-t]')) t.onclick = () => { tab = t.dataset.t; home(); };
-function adding(b) { show('add'); coverFor = b || null; $('addTitle').textContent = b ? '표지 찾기' : '책 추가'; $('start').hidden = !!b; $('hits').textContent = ''; $('keyBox').hidden = true; $('since').value = today(); $('title').value = b ? b.title : ''; $('author').value = b ? b.author || '' : ''; if (b) find(); }
+function adding(b) { show('add'); findNo++; scanNo++; scanned = ''; $('scanInfo').textContent = SCAN_TIP; coverFor = b || null; $('addTitle').textContent = b ? '표지 찾기' : '책 추가'; $('start').hidden = !!b; $('hits').textContent = ''; $('keyBox').hidden = true; $('since').value = today(); $('title').value = b ? b.title : ''; $('author').value = b ? b.author || '' : ''; if (b) find(); }
 for (const t of document.querySelectorAll('[data-v]')) t.onclick = () => { db.view = t.dataset.v; put(); home(); };
 addEventListener('resize', () => { if (!$('home').hidden && db.view === 'spine') home(); });
 $('addBook').onclick = () => adding(); $('addBack').onclick = home;
@@ -303,6 +306,7 @@ async function begin(b, fresh, since) {
 }
 $('start').onclick = () => {
   const t = $('title').value.trim(); if (!t) { $('title').focus(); return toast('책 제목을 적어 주세요.'); }
+  if (isIsbn(t)) { $('title').focus(); return toast('책 번호 대신 책 제목을 적어 주세요.'); }
   const a = $('author').value.trim(), P = picked && picked.title === t ? picked : {}; let b = db.books.find(x => x.title === t && (!a || !x.author || x.author === a)); const fresh = !b;
   if (!b) { b = {id: uid(), title: t, author: a, sessions: []}; db.books.push(b); } if (P.cover) b.cover = P.cover; if (P.pub) b.pub = P.pub; if (P.isbn) b.isbn = P.isbn; b.done = '';
   $('title').value = $('author').value = ''; begin(b, fresh, $('since').value);
@@ -311,21 +315,50 @@ $('start').onclick = () => {
 
 /* 책 찾기: 적은 제목이나 ISBN만 카카오에 보낸다 */
 const KK = 'reading-kakao-key', getKey = () => { try { return localStorage.getItem(KK) || ''; } catch (e) { return ''; } };
-let findNo = 0;
+let findNo = 0, scanNo = 0, scanned = '';
+const SCAN_TIP = $('scanInfo').textContent, isIsbn = t => /^(97[89][0-9]{10}|[0-9]{9}[0-9Xx])$/.test(t.replace(/[-\s]/g, ''));
+/* 바코드: 기기 안에서 읽고 ISBN만 쓴다 */
+const ZX = 'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/'; let zx = null;
+function zxing() {
+  return zx || (zx = new Promise((ok, no) => {
+    const j = el('script'); j.src = ZX + 'iife/reader/index.js'; j.integrity = 'sha256-RWonoQnPxgGWlfGd5jToqsnpKwuYR1cDbeRno8TzEFc='; j.crossOrigin = 'anonymous'; j.onerror = () => no(new Error('바코드 도구를 받지 못함'));
+    j.onload = () => { ZXingWASM.prepareZXingModule({overrides: {locateFile: (f, d) => f.endsWith('.wasm') ? ZX + 'reader/' + f : d + f}}); ok(ZXingWASM); }; document.head.append(j);
+  }).catch(e => { zx = null; throw e; }));
+}
+async function barcode(f) {
+  const [Z, im] = await Promise.all([zxing(), bitmap(f)]), big = Math.max(im.naturalWidth, im.naturalHeight); let other = false;
+  for (const side of [1600, 3200]) {
+    const k = Math.min(1, side / big), c = el('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+    const R = await Z.readBarcodes(g.getImageData(0, 0, c.width, c.height), {formats: ['EAN13'], tryHarder: true, tryRotate: true, maxNumberOfSymbols: 8}); c.width = c.height = 0;
+    const hit = R.map(r => r.text.replace(/[^0-9]/g, '')).find(t => /^97[89][0-9]{10}$/.test(t)); if (hit) return hit; other = other || R.length > 0; if (k === 1) break;
+  }
+  return other ? 'other' : '';
+}
+$('scan').onclick = () => $('scanFile').click();
+$('scanFile').onchange = async e => {
+  const f = e.target.files[0], me = ++scanNo, say = t => { $('scanInfo').textContent = t; }; e.target.value = ''; if (!f) return; say('바코드를 읽는 중입니다.');
+  try {
+    const n = await barcode(f); if (me !== scanNo || $('add').hidden) return;
+    if (!n) return say('바코드를 읽지 못했습니다. 바코드가 화면에 크게 들어오게 다시 찍어 주세요.');
+    if (n === 'other') return say('책 번호가 아닌 바코드입니다. 978이나 979로 시작하는 바코드를 찍어 주세요.');
+    say('ISBN ' + n + '을 읽었습니다.'); scanned = n; $('title').value = n; $('author').value = ''; find();
+  } catch (x) { console.error(x); if (me === scanNo) say('바코드를 읽을 수 없습니다. 인터넷 연결을 확인하거나 제목으로 찾아 주세요.'); }
+};
 async function find() {
   const q = $('title').value.trim(), H = $('hits'), me = ++findNo; H.textContent = ''; if (!q) { $('title').focus(); return toast('책 제목을 적어 주세요.'); }
   if (/^https?:/i.test(q)) return H.append(el('p', '', '웹 주소로는 찾을 수 없습니다. 책 제목이나 ISBN을 적어 주세요.'));
   const key = getKey(); $('keyBox').hidden = !!key; if (!key) return $('kkey').focus();
-  const n = q.replace(/[-\s]/g, ''), isbn = /^(97[89][0-9]{10}|[0-9]{9}[0-9Xx])$/.test(n); H.append(el('p', 'dim', '찾는 중입니다.'));
+  const n = q.replace(/[-\s]/g, ''), isbn = isIsbn(q); H.append(el('p', 'dim', '찾는 중입니다.'));
   try {
     const r = await fetch('https://dapi.kakao.com/v3/search/book?size=10&target=' + (isbn ? 'isbn' : 'title') + '&query=' + encodeURIComponent(isbn ? n : q), {headers: {Authorization: 'KakaoAK ' + key}}); if (me !== findNo) return; H.textContent = '';
     if (r.status === 401 || r.status === 403) { $('keyBox').hidden = false; return H.append(el('p', '', '카카오가 키를 받아 주지 않았습니다. REST API 키가 맞는지 확인해 주세요.')); }
     if (!r.ok) throw new Error('카카오 답 ' + r.status); const D = (await r.json()).documents || []; if (me !== findNo) return;
     if (!D.length) return H.append(el('p', '', '찾지 못했습니다. 제목을 줄여서 다시 찾거나, 아래에 저자를 적고 바로 시작하세요.'));
+    if ($('add').hidden) return; const auto = isbn && n === scanned && D.length === 1; if (auto) scanned = '';
     for (const d of D) { const b = el('button', 'hit'), t = el('span'), a = (d.authors || []).join(', '); if (/^https:/.test(d.thumbnail || '')) { const i = el('img'); i.src = d.thumbnail; i.alt = ''; b.append(i); }
       t.append(el('strong', '', d.title), el('span', 'dim', [a, d.publisher, (d.datetime || '').slice(0, 4)].filter(Boolean).join(', '))); b.append(t); b.onclick = () => { const cv = /^https:/.test(d.thumbnail || '') ? d.thumbnail : ''; H.textContent = '';
         if (coverFor) { const k = coverFor; coverFor = null; if (!cv) toast('이 책은 카카오에 표지가 없습니다.'); else { dropCover(k); k.cover = cv; put(); } return detail(k); }
-        picked = {title: d.title, cover: cv, pub: d.publisher || '', isbn: (d.isbn || '').trim().split(' ').pop()}; $('title').value = d.title; $('author').value = a; $('start').click(); }; H.append(b); }
+        picked = {title: d.title, cover: cv, pub: d.publisher || '', isbn: (d.isbn || '').trim().split(' ').pop()}; $('title').value = d.title; $('author').value = a; if (!auto) return $('start').click(); b.onclick = null; b.disabled = true; b.style.opacity = 1; H.append(b); $('scanInfo').textContent = '책 정보를 채웠습니다. 맞으면 "독서 시작"을 누르세요.'; }; H.append(b); if (auto) b.onclick(); }
   } catch (e) { if (me !== findNo) return; console.error(e); H.textContent = ''; H.append(el('p', '', '지금은 찾을 수 없습니다. 인터넷 연결을 확인하거나 제목과 저자를 직접 적고 시작하세요.')); }
 }
 $('find').onclick = find; $('title').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) find(); };
