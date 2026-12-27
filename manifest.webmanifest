@@ -1,6 +1,6 @@
 {
-  "name": "독서 구절",
-  "short_name": "독서 구절",
+  "name": "한구절",
+  "short_name": "한구절",
   "lang": "ko",
   "start_url": "./",
   "display": "standalone",
